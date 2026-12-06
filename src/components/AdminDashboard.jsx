@@ -2,7 +2,7 @@ import AppointmentStatusActions from './AppointmentStatusActions';
 import { useState } from "react";
 import { useAgora } from '../hooks/useAgora';
 import "./DashboardLayout.css";
-import { filtrarAgenda, dataLocal, horarioFinal } from "../utils/agenda";
+import { filtrarAgenda, formatarData, horarioFinal, statusAtivo } from "../utils/agenda";
 import DailyAgenda from "./DailyAgenda";
 import ServiceManager from "./ServiceManager";
 import FinancialDashboard from "./FinancialDashboard";
@@ -44,12 +44,10 @@ export default function AdminDashboard({
   const [funcionarioRemovendo, setFuncionarioRemovendo] = useState(null);
   const [avisoFuncionario, setAvisoFuncionario] = useState("");
 
-  // Filtros da Visão Geral / Financeiro
-  const [filtroData, setFiltroData] = useState(dataLocal);
+  // A visão geral considera todas as datas; a agenda diária tem sua própria aba.
   const [filtroProfissional, setFiltroProfissional] = useState("");
 
   const [filtrosAplicados, setFiltrosAplicados] = useState({
-    data: dataLocal(),
     busca: "",
   });
   // Lista de Funcionários
@@ -59,7 +57,7 @@ export default function AdminDashboard({
 
   const agendaFiltrada = filtrarAgenda(
     agendamentos,
-    filtrosAplicados.data,
+    "",
     filtrosAplicados.busca,
   );
   const [selecao, setSelecao] = useState(null);
@@ -325,15 +323,8 @@ export default function AdminDashboard({
             {/* Barra de Filtros */}
             <div style={styles.filterCard}>
               <input
-                type="date"
-                aria-label="Data dos agendamentos"
-                value={filtroData}
-                onChange={(e) => setFiltroData(e.target.value)}
-                style={styles.filterInput}
-                placeholder="Data"
-              />
-              <input
                 type="text"
+                aria-label="Filtrar por profissional ou cliente"
                 value={filtroProfissional}
                 onChange={(e) => setFiltroProfissional(e.target.value)}
                 style={{ ...styles.filterInput, flex: 1 }}
@@ -342,7 +333,6 @@ export default function AdminDashboard({
               <button
                 onClick={() => {
                   setFiltrosAplicados({
-                    data: filtroData,
                     busca: filtroProfissional,
                   });
                   const resultados = filtrarAgenda(
@@ -350,7 +340,7 @@ export default function AdminDashboard({
                       ...ag,
                       data: ag.data,
                     })),
-                    filtroData,
+                    "",
                     filtroProfissional,
                   );
                   setAgendamentoSelecionado(resultados[0] || null);
@@ -362,8 +352,7 @@ export default function AdminDashboard({
               </button>
               <button
                 onClick={() => {
-                  setFiltroData("");
-                  setFiltrosAplicados({ data: "", busca: "" });
+                  setFiltrosAplicados({ busca: "" });
                   setAgendamentoSelecionado(agendamentos[0] || null);
                   setMotivoCancelamento("");
                   setFiltroProfissional("");
@@ -379,7 +368,7 @@ export default function AdminDashboard({
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Agendamentos</span>
                 <strong style={styles.kpiValue}>{agendaFiltrada.length}</strong>
-                <span style={styles.kpiSub}>no período selecionado</span>
+                <span style={styles.kpiSub}>em todas as datas da busca</span>
               </div>
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Concluídos</span>
@@ -389,7 +378,7 @@ export default function AdminDashboard({
                       .length
                   }
                 </strong>
-                <span style={styles.kpiSub}>no período selecionado</span>
+                <span style={styles.kpiSub}>em todas as datas da busca</span>
               </div>
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Cancelados</span>
@@ -399,12 +388,12 @@ export default function AdminDashboard({
                       .length
                   }
                 </strong>
-                <span style={styles.kpiSub}>no período selecionado</span>
+                <span style={styles.kpiSub}>em todas as datas da busca</span>
               </div>
               <div style={styles.kpiCard}>
-                <span style={styles.kpiLabel}>Taxa de ocupação</span>
-                <strong style={styles.kpiValue}>84%</strong>
-                <span style={styles.kpiSub}>no período selecionado</span>
+                <span style={styles.kpiLabel}>Em aberto</span>
+                <strong style={styles.kpiValue}>{agendaFiltrada.filter(statusAtivo).length}</strong>
+                <span style={styles.kpiSub}>pendentes e confirmados da busca</span>
               </div>
             </div>
 
@@ -414,6 +403,7 @@ export default function AdminDashboard({
                 <h3 style={styles.panelTitle}>
                   Gráfico de atendimentos por período
                 </h3>
+                <p style={styles.kpiSub}>Exemplo demonstrativo, sem relação com os totais acima.</p>
                 <div style={styles.barChartContainer}>
                   {dadosGrafico.map((item) => (
                     <div key={item.mes} style={styles.barColumn}>
@@ -431,6 +421,7 @@ export default function AdminDashboard({
 
               <div style={styles.panelCard}>
                 <h3 style={styles.panelTitle}>Ocupação por profissional</h3>
+                <p style={styles.kpiSub}>Dados demonstrativos.</p>
                 <div style={styles.occupationList}>
                   {funcionarios.map((f) => (
                     <div key={f.id} style={styles.occupationItem}>
@@ -456,7 +447,7 @@ export default function AdminDashboard({
             <div className="dashboard-details" style={styles.bottomGrid}>
               <div style={styles.panelCard}>
                 <div style={styles.panelHeaderRow}>
-                  <h3 style={styles.panelTitle}>Agendamentos do período</h3>
+                  <h3 style={styles.panelTitle}>Agendamentos de todas as datas</h3>
                   <button
                     onClick={() => setAbaAtiva("agendamentos")}
                     style={styles.linkAction}
@@ -469,6 +460,7 @@ export default function AdminDashboard({
                   <table style={styles.table}>
                     <thead>
                       <tr style={styles.tableHeaderRow}>
+                        <th style={styles.th}>DATA</th>
                         <th style={styles.th}>HORA</th>
                         <th style={styles.th}>CLIENTE</th>
                         <th style={styles.th}>PROFISSIONAL</th>
@@ -479,7 +471,7 @@ export default function AdminDashboard({
                     <tbody>
                       {!agendaFiltrada.length && (
                         <tr>
-                          <td colSpan="5" style={styles.td}>
+                          <td colSpan="6" style={styles.td}>
                             Nenhum agendamento encontrado para estes filtros.
                           </td>
                         </tr>
@@ -507,6 +499,7 @@ export default function AdminDashboard({
                                 : "#ffffff",
                           }}
                         >
+                          <td style={styles.td}>{formatarData(ag.data)}</td>
                           <td style={styles.tdBold}>{ag.hora || ag.horario} às {horarioFinal(ag.hora || ag.horario, ag.duracao)}</td>
                           <td style={styles.tdBold}>{ag.pessoaAtendida || ag.cliente}</td>
                           <td style={styles.td}>{ag.profissional}</td>
@@ -530,6 +523,7 @@ export default function AdminDashboard({
                   <div>
                     <p style={styles.cancelMeta}>
                       <strong>{agendamentoSelecionado.pessoaAtendida || agendamentoSelecionado.cliente}</strong> •{" "}
+                        {formatarData(agendamentoSelecionado.data)} •{" "}
                         {agendamentoSelecionado.hora || agendamentoSelecionado.horario}
                     </p>
                     <AppointmentStatusActions key={agendamentoSelecionado.id} agendamento={agendamentoSelecionado} aoAtualizar={setAgendamentos} />

@@ -37,6 +37,10 @@ Descrição e destaque dos serviços são salvos no servidor. Fotos, categorias 
 
 ## Documentação
 
+A área do funcionário possui Agenda diária, com seleção de data, e Agenda geral, com todos os atendimentos do profissional em ordem cronológica. Ambas permitem consultar detalhes e realizar as ações de status disponíveis.
+
+A Visão geral administrativa reúne os agendamentos de todas as datas, com busca por cliente ou profissional. Os cards mostram total, concluídos, cancelados e registros em aberto; a consulta diária continua na agenda. Os gráficos demonstrativos são identificados nos próprios painéis.
+
 - [Integração, endpoints e limites do Java atual](docs/INTEGRACAO.md)
 - [Organização do React](docs/ARQUITETURA.md)
 - [Estado do projeto](docs/ESTADO-DO-PROJETO.md)
