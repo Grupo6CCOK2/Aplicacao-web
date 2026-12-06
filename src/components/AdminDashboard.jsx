@@ -15,6 +15,7 @@ export default function AdminDashboard({
   clientesApi = null,
   aoDesativarCliente,
   nomeAdministrador,
+  administradorId,
   somenteConsulta = false,
   integrado = false,
   aoSalvarFuncionario,
@@ -30,6 +31,10 @@ export default function AdminDashboard({
   aoRemoverBloqueio,
 }) {
   const [abaAtiva, setAbaAtiva] = useState("visao-geral");
+  const profissionalAdministrador = funcionarios.find(item => item.usuarioId === administradorId);
+  const agendaPessoal = integrado
+    ? agendamentos.filter(item => profissionalAdministrador && item.profissionalId === profissionalAdministrador.id)
+    : agendamentos;
   const agora = useAgora(60000);
   const [modoFinanceiro, setModoFinanceiro] = useState(false);
   const [clienteFinanceiro, setClienteFinanceiro] = useState(null);
@@ -210,7 +215,8 @@ export default function AdminDashboard({
             Visão geral
           </button>
 
-          <button onClick={() => { setAbaAtiva('minha-agenda'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda</button>
+          <button aria-current={abaAtiva === 'minha-agenda' ? 'page' : undefined} onClick={() => { setAbaAtiva('minha-agenda'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda diária</button>
+          <button aria-current={abaAtiva === 'minha-agenda-geral' ? 'page' : undefined} onClick={() => { setAbaAtiva('minha-agenda-geral'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda-geral' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda geral</button>
 
           <button
             onClick={() => {
@@ -562,7 +568,10 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {abaAtiva === 'minha-agenda' && <DailyAgenda titulo="Minha agenda" profissional={nomeAdministrador || "Fred Santos"} agendamentos={agendamentos} setAgendamentos={setAgendamentos} />}
+        {['minha-agenda', 'minha-agenda-geral'].includes(abaAtiva) && <>
+          {integrado && !profissionalAdministrador && <p className="agenda-notice" role="status">Você ainda não está cadastrado como profissional para receber agendamentos.</p>}
+          <DailyAgenda key={abaAtiva} geral={abaAtiva === 'minha-agenda-geral'} titulo={abaAtiva === 'minha-agenda-geral' ? 'Minha agenda geral' : 'Minha agenda diária'} profissional={profissionalAdministrador?.nome || nomeAdministrador || 'Fred Santos'} agendamentos={agendaPessoal} setAgendamentos={setAgendamentos} />
+        </>}
         {abaAtiva === 'servicos' && <ServiceManager integrado={integrado} servicos={servicos} aoSalvar={aoSalvarServicos} funcionarios={funcionarios} />}
         {abaAtiva === 'bloqueios' && <div><h1 style={styles.pageTitle}>Bloqueios do salão</h1><p style={styles.pageSubtitle}>Feche um dia inteiro ou uma faixa de horários para todos os profissionais.</p><AgendaBlockManager agenda={agendamentos} bloqueios={bloqueios} aoAplicar={aoAplicarBloqueio} aoRemover={aoRemoverBloqueio} /></div>}
         {/* ================= 2. ABA AGENDAMENTOS ================= */}
@@ -913,7 +922,7 @@ export default function AdminDashboard({
                           <span style={styles.badgeGreen}>{f.status}</span>
                         </td>
                         <td style={styles.td}>
-                          <div className="employee-row-actions">
+                          {integrado && f.usuarioId === administradorId ? <span>Conta administrativa</span> : <div className="employee-row-actions">
                             <button
                               type="button"
                               disabled={somenteConsulta}
@@ -932,7 +941,7 @@ export default function AdminDashboard({
                             >
                               Remover
                             </button>
-                          </div>
+                          </div>}
                         </td>
                       </tr>
                     ))}

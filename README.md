@@ -39,6 +39,10 @@ Descrição e destaque dos serviços são salvos no servidor. Fotos, categorias 
 
 A área do funcionário possui Agenda diária, com seleção de data, e Agenda geral, com todos os atendimentos do profissional em ordem cronológica. Ambas permitem consultar detalhes e realizar as ações de status disponíveis.
 
+Na administração, Minha agenda diária e Minha agenda geral mostram somente os atendimentos do profissional vinculado à conta do administrador, filtrados pelo ID. A aba Agendamentos continua reunindo o salão inteiro. Sem cadastro de profissional vinculado, as agendas pessoais ficam vazias e informam a situação.
+
+Os dados iniciais incluem Fred como profissional vinculado à própria conta administrativa e aos 12 serviços oficiais. O tipo de conta permanece administrador. A gestão da equipe identifica essa conta como administrativa e não oferece os botões comuns de edição/remoção nela.
+
 A Visão geral administrativa reúne os agendamentos de todas as datas, com busca por cliente ou profissional. Os cards mostram total, concluídos, cancelados e registros em aberto; a consulta diária continua na agenda. Os gráficos demonstrativos são identificados nos próprios painéis.
 
 - [Integração, endpoints e limites do Java atual](docs/INTEGRACAO.md)
