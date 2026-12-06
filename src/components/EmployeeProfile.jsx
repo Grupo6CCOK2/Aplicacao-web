@@ -3,9 +3,11 @@ import "./EmployeeProfile.css";
 
 export default function EmployeeProfile({
   funcionario,
+  integrado = false,
   funcionarios,
   aoSalvar,
 }) {
+  const [senha, setSenha] = useState('');
   const [perfil, setPerfil] = useState(funcionario);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
@@ -16,7 +18,7 @@ export default function EmployeeProfile({
     setMensagem("");
     setErro("");
   };
-  const salvar = (e) => {
+  const salvar = async (e) => {
     e.preventDefault();
     if (!perfil.nome.trim()) return setErro("Informe seu nome.");
     const email = perfil.email.trim().toLowerCase();
@@ -26,13 +28,15 @@ export default function EmployeeProfile({
       )
     )
       return setErro("Este e-mail já é usado por outro funcionário.");
-    aoSalvar({
+    const resultado = await aoSalvar({
       ...perfil,
+      ...(integrado ? { senha } : {}),
       nome: perfil.nome.trim(),
       telefone: perfil.telefone.trim(),
       email,
     });
-    setMensagem("Perfil atualizado nesta sessão.");
+    if (resultado?.ok === false) { setErro(resultado.erro); return; }
+    setMensagem("Perfil atualizado.");
   };
   return (
     <section className="employee-profile">
@@ -55,7 +59,7 @@ export default function EmployeeProfile({
           </div>
         </aside>
         <form className="employee-profile-form" onSubmit={salvar}>
-          <h2>Dados pessoais</h2>
+          <h2>Dados pessoais</h2>{integrado && <label>Senha atual para confirmar<input className="auth-input" type="password" required value={senha} onChange={e => setSenha(e.target.value)} /></label>}
           <p>Essas informações identificam seu perfil profissional.</p>
           <div>
             <label htmlFor="professional-name">Nome completo *</label>

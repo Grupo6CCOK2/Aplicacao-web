@@ -6,6 +6,7 @@ export function profissionaisDoServico(servico, funcionarios) {
   const apenasCorte = /^corte\b/.test(normalizar(servico.titulo)) && !/barba/.test(normalizar(servico.titulo));
   return funcionarios.filter(funcionario => {
     if (funcionario.status !== 'Ativo') return false;
+    if (Array.isArray(servico.profissionaisIds)) return servico.profissionaisIds.includes(funcionario.id);
     if (nomeProfissional(funcionario.nome) === nomeProfissional(servico.profissional)) return true;
     return (funcionario.especialidades || []).some(especialidade => {
       const nome = normalizar(especialidade);

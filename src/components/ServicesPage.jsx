@@ -1,10 +1,11 @@
+import './ServiceHighlights.css';
 import { useState } from "react";
 import bannerServicos from "../assets/banner-servicos.jpg";
 
 import { servicosIniciais } from "../data/servicos";
 
 export default function ServicesPage({ aoAgendar, servicos = servicosIniciais }) {
-  const listaServicos = servicos.filter(item => item.ativo !== false);
+  const listaServicos = servicos.filter(item => item.ativo !== false).sort((a, b) => Number(Boolean(b.destaque)) - Number(Boolean(a.destaque)));
   const categorias = ["Todos", ...new Set(listaServicos.map(item => item.categoria))];
   const [filtro, setFiltro] = useState("Todos");
 
@@ -22,8 +23,7 @@ export default function ServicesPage({ aoAgendar, servicos = servicosIniciais })
           <span style={styles.badge}>CATÁLOGO COMPLETO</span>
           <h1 style={styles.bannerTitle}>Nossos Serviços</h1>
           <p style={styles.bannerSubtitle}>
-            Escolha o atendimento ideal, confira duração e valores e reserve seu
-            horário sem filas.
+            Confira os serviços e os valores da tabela do salão.
           </p>
         </div>
       </section>
@@ -48,9 +48,10 @@ export default function ServicesPage({ aoAgendar, servicos = servicosIniciais })
 
           <div className="cards-grid">
             {servicosFiltrados.map((item) => (
-              <article key={item.id} style={styles.card}>
+              <article key={item.id} className={`service-catalog-card${item.destaque ? " service-catalog-card-featured" : ""}`} style={styles.card}>
                 <div style={styles.cardImgWrapper}>
                   <span style={styles.categoryTag}>{item.categoria}</span>
+                  {item.destaque && <span className="service-catalog-featured-label">★ Destaque</span>}
                   <img
                     src={item.imagem}
                     alt={item.titulo}
@@ -62,25 +63,19 @@ export default function ServicesPage({ aoAgendar, servicos = servicosIniciais })
                   <h2 style={styles.cardTitle}>{item.titulo}</h2>
                   <p style={styles.cardDesc}>{item.descricao}</p>
 
-                  <div style={styles.specialistRow}>
-                    <span style={styles.specialistLabel}>Profissional:</span>
-                    <strong style={styles.specialistName}>
-                      {item.profissional}
-                    </strong>
-                  </div>
-
                   <div style={styles.cardFooter}>
                     <div>
-                      <span style={styles.duration}>⏱ {item.duracao}</span>
+                      {item.duracao && <span style={styles.duration}>⏱ {item.duracao}</span>}
                       <strong style={styles.price}>{item.preco}</strong>
                     </div>
 
                     <button
+                      disabled={item.profissionaisIds?.length === 0}
                       onClick={() => aoAgendar(item.titulo)}
                       className="btn-burgundy"
                       style={styles.cardBtn}
                     >
-                      Agendar →
+                      {item.profissionaisIds?.length === 0 ? 'Em breve' : 'Agendar →'}
                     </button>
                   </div>
                 </div>
@@ -135,7 +130,7 @@ const styles = {
   },
   bannerTitle: {
     fontFamily: "'Playfair Display', serif",
-    fontSize: "3.2rem",
+    fontSize: "clamp(2rem, 6vw, 3.2rem)",
     lineHeight: 1.15,
     color: "#ffffff",
     marginBottom: "12px",
@@ -181,7 +176,6 @@ const styles = {
     backgroundColor: "#ffffff",
     borderRadius: "var(--radius-md)",
     overflow: "hidden",
-    border: "1px solid var(--border-warm)",
     boxShadow: "0 8px 20px rgba(17, 18, 20, 0.05)",
     display: "flex",
     flexDirection: "column",
@@ -243,6 +237,8 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: "12px",
     paddingTop: "14px",
     borderTop: "1px solid var(--border-warm)",
   },

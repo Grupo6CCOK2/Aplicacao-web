@@ -11,6 +11,7 @@ export function diaSeguinte(date) { const local = new Date(`${date}T12:00:00`); 
 export function formatarData(date) { return paraISO(date).split('-').reverse().join('/'); }
 export function duracaoEmMinutos(value = 60) {
   if (typeof value === 'number') return value > 0 ? value : 60;
+  if (/^\d{2}:\d{2}(?::\d{2})?$/.test(String(value))) { const [horas, minutos] = value.split(':').map(Number); return horas * 60 + minutos || 60; }
   const horas = String(value).match(/(\d+)\s*h/i);
   const minutos = String(value).match(/(\d+)\s*min/i);
   if (horas || minutos) return Number(horas?.[1] || 0) * 60 + Number(minutos?.[1] || 0) || 60;
@@ -23,6 +24,20 @@ export function gerarHorarios(inicio = 540, fim = 1200, passo = 15) {
   return Array.from({ length: Math.ceil((fim - inicio) / passo) }, (_, i) => { const minutos = inicio + i * passo; return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`; });
 }
 export function inicioAgendamento(item) { return new Date(`${paraISO(item.data)}T${item.horario || item.hora}:00`); }
+export function validarStatusAtendimento(item, novoStatus, agora = new Date()) {
+  if (!item) return 'Selecione um atendimento.';
+  const atual = normalizar(item.status), novo = normalizar(novoStatus);
+  if (novo === 'confirmado' && atual === 'pendente') return '';
+  if (novo !== 'concluido' || atual !== 'confirmado') return 'O status deste atendimento não permite essa alteração.';
+  const fim = inicioAgendamento(item).getTime() + duracaoEmMinutos(item.duracao) * 60000;
+  if (!Number.isFinite(fim)) return 'Confira a data e o horário deste atendimento.';
+  if (fim > agora.getTime()) return 'A conclusão fica disponível após o término previsto do atendimento.';
+  return '';
+}
+export function separarAgendamentos(agenda, agora = new Date()) {
+  const aberto = item => !['cancelado', 'concluido'].includes(normalizar(item.status)) && inicioAgendamento(item).getTime() + duracaoEmMinutos(item.duracao) * 60000 > agora.getTime();
+  return { abertos: agenda.filter(aberto).sort((a, b) => inicioAgendamento(a) - inicioAgendamento(b)), historico: agenda.filter(item => !aberto(item)).sort((a, b) => inicioAgendamento(b) - inicioAgendamento(a)) };
+}
 export function statusAtivo(item) { return ['confirmado', 'aguardando', 'pendente'].includes(normalizar(item.status)); }
 export function podeCancelar(item, agora = new Date()) { return statusAtivo(item) && inicioAgendamento(item) > agora; }
 export function exigeMotivo(item, agora = new Date()) { const falta = inicioAgendamento(item) - agora; return falta > 0 && falta <= 7200000; }

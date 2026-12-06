@@ -49,8 +49,10 @@
   overflow-x: auto;
 }
 .dashboard-table-scroll table {
-  min-width: 620px;
+  min-width: 760px;
 }
+.dashboard-table-scroll th,
+.dashboard-table-scroll td { overflow-wrap: normal; }
 .admin-client-row:hover {
   background: var(--bg-page);
 }

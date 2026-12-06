@@ -22,12 +22,12 @@ O ponto de entrada é `src/main.jsx`: ele coloca o componente `App` dentro da p�
 Exemplo do projeto:
 
 ```jsx
-const [servicos, setServicos] = useState(carregarServicos);
+const [servicos, setServicos] = useState(servicosIniciais);
 ```
 
-`servicos` contém o catálogo atual. `setServicos` atualiza esse catálogo. `carregarServicos` busca uma cópia salva no navegador ou usa os dados iniciais.
+`servicos` contém o catálogo atual. `setServicos` atualiza esse catálogo. A home anônima começa com exemplos; depois do login, os dados são substituídos pelos registros da API.
 
-O catálogo fica no `App`, porque várias telas precisam dele. Já o texto que está sendo digitado no formulário de serviço fica no próprio formulário.
+O catálogo carregado da API fica no `App`, porque várias telas precisam dele. Já o texto que está sendo digitado no formulário de serviço fica no próprio formulário.
 
 ## Props: passando dados e ações
 
@@ -38,7 +38,7 @@ O cadastro de um serviço segue este caminho:
 1. O usuário preenche `ServiceManager`.
 2. O formulário valida os dados com `src/utils/servicos.js`.
 3. A ação recebida por props chama `salvarServicos` no `App`.
-4. O `App` salva o catálogo no localStorage e atualiza o estado.
+4. O `App` chama os endpoints de serviços/vínculos, salva os campos visuais sem suporte na API no navegador e recarrega os dados do servidor.
 5. As telas que recebem esse catálogo passam a mostrar os novos dados.
 
 Não é necessário editar a home manualmente depois de cadastrar um serviço destacado.
@@ -53,12 +53,12 @@ O horário é validado novamente ao confirmar. O cancelamento também é revalid
 
 ## Navegação atual
 
-A navegação usa o estado `paginaAtual` do `App`, sem biblioteca de rotas. Os atalhos provisórios permitem visualizar áreas internas; não representam controle de acesso real.
+A navegação usa o estado `paginaAtual` do `App`, sem biblioteca de rotas. Áreas internas exigem sessão validada pela API. O tipo de usuário direciona a área exibida; a autorização também precisa ser garantida pelo servidor.
 
-## Onde entra o Java depois
+## Comunicação com o Java
 
-Hoje, uma alteração atualiza dados no navegador. Na integração futura, o front-end precisará chamar uma API Java, tratar a resposta e atualizar a tela com os dados retornados pelo servidor.
+A pasta `src/api` contém o cliente HTTP e os adaptadores entre os DTOs Java e os dados usados pelas telas. As operações são assíncronas: a interface aguarda a resposta antes de mostrar sucesso. O Vite encaminha `/api` para o servidor Java local.
 
-O Java deverá validar novamente as regras, autenticar o usuário, conferir suas permissões e salvar os dados no banco. Uma validação feita apenas no React não garante a integridade dos dados entre diferentes usuários ou computadores.
+O login usa o cookie HttpOnly do servidor. Dados do usuário são carregados antes da entrada nas áreas internas. As funções de cadastro e reserva enviam os campos exigidos pelos DTOs existentes, incluindo IDs reais de cliente, funcionário e serviços.
 
-Essa integração ainda não foi implementada. Antes de alterar o Java, o usuário deve ser avisado.
+Consulte [INTEGRACAO.md](INTEGRACAO.md) para endpoints, limitações e alterações que ainda dependem de aviso prévio antes de mexer no Java. A API local não estava disponível para uma validação real ponta a ponta.

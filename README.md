@@ -1,38 +1,45 @@
 # HexaDevs — Fred Cabeleireiros
 
-Site do salão em React e Vite, com áreas de cliente, funcionário e administração.
+Front-end em React/Vite integrado à API Java e ao MySQL. A integração atual inclui dependentes com nascimento, destaques persistidos e ações de confirmar/concluir atendimentos. Consulte a documentação para as limitações ainda existentes.
 
-O projeto está na etapa de front-end demonstrativo. O Java e o banco de dados ainda não estão conectados.
+## Executar
 
-## Como executar
-
-Abra um terminal na pasta `D:\Importante\Programação\HexaDevs`. Com Node.js e npm instalados, execute:
+Na pasta do projeto:
 
 ```powershell
 npm install
 npm run dev
 ```
 
-Abra o endereço local exibido pelo Vite. Para encerrar, use Ctrl+C no terminal. Se as dependências já estiverem instaladas, basta executar `npm run dev`.
+Abra o endereço mostrado pelo Vite. Para usar login e dados reais, a API Java precisa estar em execução na porta 8080, com MySQL e esquema do banco configurados. O front não instala ou inicia esses serviços.
 
-## Comandos disponíveis
+O Vite encaminha `/api` para `http://localhost:8080`, removendo o prefixo. O proxy utiliza a origem de desenvolvimento aceita pelo Java (`http://localhost:5173`), inclusive quando a prévia é aberta em `127.0.0.1`. A configuração vale para desenvolvimento e `npm run preview`.
 
-| Comando | Para que serve |
+O arquivo `.env.example` informa `VITE_API_URL=/api`. Em uma hospedagem real, configure um proxy equivalente ou a URL pública da API e a política de cookies/CORS do servidor. O proxy do Vite não é um servidor de produção.
+
+## Comandos
+
+| Comando | Uso |
 | --- | --- |
-| `npm run dev` | Abrir o servidor de desenvolvimento |
-| `npm run build` | Gerar a versão de produção em `dist` |
-| `npm run preview` | Conferir localmente a versão gerada pelo build |
-| `npm run lint` | Verificar o código com Oxlint |
-| `npm test` | Executar os testes das regras de agenda |
+| `npm run dev` | Desenvolvimento |
+| `npm run build` | Gerar `dist` |
+| `npm run preview` | Conferir o build local |
+| `npm run lint` | Verificação estática |
+| `npm test` | Regras de agenda, cadastro e contratos da API |
 
-## O que fica salvo
+## Integração e dados
 
-O catálogo de serviços é salvo no navegador, usando a chave `fred-catalogo-servicos-v1` do localStorage. Limpar os dados do site remove esse catálogo local. Outro navegador ou computador não recebe as alterações.
+Login/logout usam o cookie HttpOnly do Java. O token retornado no corpo do login não é armazenado. O sessionStorage guarda somente o ID usado para restaurar a interface; a sessão é conferida na API antes de exibir áreas protegidas.
 
-Agendamentos, bloqueios, funcionários, perfil e dependentes ficam no estado do React e são reiniciados ao recarregar a página. O login e a recuperação de senha são simulações. O formulário de contato não envia mensagens.
+Após o login, serviços, funcionários, vínculos e agendamentos vêm do servidor. Na área administrativa, a lista de clientes também vem da API. A home pública consulta o catálogo no servidor sem exigir login. A apresentação da equipe anônima ainda usa os exemplos locais.
+
+Descrição e destaque dos serviços são salvos no servidor. Fotos, categorias e cargos visuais ainda ficam no navegador. Reservas e alterações suportadas só mostram sucesso após a resposta do servidor.
 
 ## Documentação
 
-- [Entendendo o React e a estrutura do projeto](docs/ARQUITETURA.md)
-- [Funcionalidades atuais e pendências](docs/ESTADO-DO-PROJETO.md)
-- [Orientações para assistentes de código](AGENTS.md)
+- [Integração, endpoints e limites do Java atual](docs/INTEGRACAO.md)
+- [Organização do React](docs/ARQUITETURA.md)
+- [Estado do projeto](docs/ESTADO-DO-PROJETO.md)
+- [Orientações para assistentes](AGENTS.md)
+
+Os clientes de demonstração e os agendamentos para a apresentação estão nos INSERTs de `script_DER_V3.sql`, no repositório Banco-de-dados. Execute o script em um banco novo e use a mesma versão atualizada do Java. Financeiro e gráficos continuam demonstrativos.

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { dataLocal } from '../utils/agenda';
 import "./DependentsFields.css";
 
 export default function DependentsFields({ dependentes, aoAlterar }) {
@@ -41,7 +42,7 @@ export default function DependentsFields({ dependentes, aoAlterar }) {
                 id={`${prefixo}-${item.id}-name`}
                 className="auth-input"
                 required
-                maxLength={90}
+                maxLength={45}
                 value={item.nome}
                 onChange={(e) => atualizar(item.id, "nome", e.target.value)}
                 placeholder="Nome do dependente"
@@ -65,6 +66,7 @@ export default function DependentsFields({ dependentes, aoAlterar }) {
               </select>
             </div>
           </div>
+          <div><label htmlFor={`${prefixo}-${item.id}-birth`}>Data de nascimento *</label><input id={`${prefixo}-${item.id}-birth`} className="auth-input" type="date" required max={dataLocal()} value={item.dataNascimento || ''} onChange={e => atualizar(item.id, 'dataNascimento', e.target.value)} /></div>
         </div>
       ))}
       <button
@@ -73,7 +75,7 @@ export default function DependentsFields({ dependentes, aoAlterar }) {
         onClick={() =>
           aoAlterar([
             ...dependentes,
-            { id: crypto.randomUUID(), nome: "", parentesco: "Filho(a)" },
+            { id: crypto.randomUUID(), nome: "", parentesco: "Filho(a)", dataNascimento: '' },
           ])
         }
       >

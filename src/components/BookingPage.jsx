@@ -9,7 +9,11 @@ import { profissionaisDoServico } from "../utils/profissionais";
 
 const horariosGrade = gerarHorarios();
 
-export default function BookingPage({
+export default function BookingPage(props) {
+  if (props.servicos && !props.servicos.some(item => item.ativo !== false)) return <p className="app-message">Nenhum serviço disponível para agendamento no momento.</p>;
+  return <BookingContent {...props} />;
+}
+function BookingContent({
   servicoInicial,
   servicos = servicosIniciais,
   funcionarios = funcionariosIniciais,
@@ -18,6 +22,9 @@ export default function BookingPage({
   agendaCompleta = meusAgendamentos,
   bloqueios = [],
   aoVerMeusAgendamentos,
+  dependentes = [],
+  nomeTitular = 'Eu mesmo(a)',
+  aoGerenciarDependentes,
 }) {
   const servicosDisponiveis = servicos.filter(item => item.ativo !== false);
   const agora = useAgora();
@@ -27,7 +34,7 @@ export default function BookingPage({
   const estaDisponivel = (data, hora, servico) => Boolean(servico.profissional) && horarioDisponivel(data, hora, servico, agendaCompleta, agora, bloqueios);
   const [profissionalSelecionado, setProfissionalSelecionado] = useState('');
   const [servicoSelecionado, setServicoSelecionado] = useState(
-    servicoInicial || "Corte Masculino",
+    () => servicosDisponiveis.some(item => item.titulo === servicoInicial) ? servicoInicial : servicosDisponiveis[0].titulo,
   );
   const [indiceMes, setIndiceMes] = useState(0);
   const [diaSelecionado, setDiaSelecionado] = useState(null);
@@ -35,6 +42,9 @@ export default function BookingPage({
   const [modalAberto, setModalAberto] = useState(false);
 
   const [erro, setErro] = useState("");
+  const [dependenteSelecionado, setDependenteSelecionado] = useState('');
+  const dependenteAtual = dependentes.find(item => String(item.id) === dependenteSelecionado);
+  const pessoaAtendida = dependenteAtual?.nome || nomeTitular;
   const [mesBase] = useState(() => new Date());
   const servicoCatalogo =
     servicosDisponiveis.find((s) => s.titulo === servicoSelecionado) ||
@@ -43,7 +53,7 @@ export default function BookingPage({
   const profissionalAtual = profissionais.find(item => item.nome === profissionalSelecionado)
     || profissionais.find(item => item.nome === servicoCatalogo.profissional || (item.nome === 'Fred Santos' && servicoCatalogo.profissional === 'Fred'))
     || profissionais[0];
-  const dadosServico = { ...servicoCatalogo, profissional: profissionalAtual?.nome || '', cargo: profissionalAtual?.cargo || '', iniciais: profissionalAtual?.nome.split(' ').map(parte => parte[0]).slice(0, 2).join('') || '' };
+  const dadosServico = { ...servicoCatalogo, profissional: profissionalAtual?.nome || '', duracao: servicoCatalogo.duracoesPorProfissional?.[profissionalAtual?.id] ? `${servicoCatalogo.duracoesPorProfissional[profissionalAtual.id]} min` : servicoCatalogo.duracao, cargo: profissionalAtual?.cargo || '', iniciais: profissionalAtual?.nome.split(' ').map(parte => parte[0]).slice(0, 2).join('') || '' };
 
   const mesesConfig = Array.from({ length: 12 }, (_, offset) => {
     const inicio = new Date(
@@ -85,7 +95,7 @@ export default function BookingPage({
     ? `${String(diaSelecionado).padStart(2, "0")}/${mesAtual.mesNumero}/${mesAtual.ano}`
     : null;
 
-  const etapaAtual = !diaSelecionado || !horarioSelecionado ? 2 : 3;
+  const etapaAtual = !profissionalAtual ? 1 : !diaSelecionado || !horarioSelecionado ? 2 : 3;
   const dataISO = diaSelecionado
     ? `${mesAtual.ano}-${mesAtual.mesNumero}-${String(diaSelecionado).padStart(2, "0")}`
     : "";
@@ -102,15 +112,17 @@ export default function BookingPage({
   );
 
   const revisarAgendamento = () => {
+    if (dependenteSelecionado && !dependenteAtual) { setErro('Selecione novamente quem será atendido.'); return; }
     if (!prontoParaConfirmar) { setErro('Este horário não está disponível. Escolha outro.'); return; }
     setErro('');
     confirmando.current = false;
-    setReservaEmRevisao({ id: crypto.randomUUID(), duracao: dadosServico.duracao, servico: dadosServico.titulo, profissional: dadosServico.profissional, data: dataFormatada, horario: horarioSelecionado, valor: dadosServico.preco, status: 'Confirmado' });
+    setReservaEmRevisao({ id: crypto.randomUUID(), dependenteId: dependenteAtual?.id ?? null, pessoaAtendida, duracao: dadosServico.duracao, servico: dadosServico.titulo, servicoId: dadosServico.id, profissionalId: profissionalAtual?.id, profissional: dadosServico.profissional, data: dataFormatada, horario: horarioSelecionado, valor: dadosServico.preco, status: 'Pendente' });
   };
-  const confirmarAgendamento = () => {
+  const confirmarAgendamento = async () => {
     if (confirmando.current || !reservaEmRevisao) return;
     confirmando.current = true;
-    const resultado = aoAdicionarAgendamento(reservaEmRevisao);
+    let resultado;
+    try { resultado = await aoAdicionarAgendamento(reservaEmRevisao); } catch { resultado = { ok: false, erro: "Não foi possível confirmar. Tente novamente." }; }
     if (!resultado.ok) { confirmando.current = false; setErro(resultado.erro); return; }
     setReservaConfirmada(reservaEmRevisao);
     setReservaEmRevisao(null);
@@ -143,8 +155,8 @@ export default function BookingPage({
 
         {/* Barra de Progresso das 3 Etapas */}
         <div className="container" style={styles.stepperRow}>
-          <div style={{ ...styles.stepItem, ...styles.stepDone }}>
-            <span style={styles.stepCircleDone}>✓</span>
+          <div style={{ ...styles.stepItem, ...(etapaAtual > 1 ? styles.stepDone : styles.stepActive) }}>
+            <span style={etapaAtual > 1 ? styles.stepCircleDone : styles.stepCircleActive}>{etapaAtual > 1 ? '✓' : '1'}</span>
             <div>
               <strong style={styles.stepTitle}>Profissional e Serviço</strong>
               <span style={styles.stepDesc}>Escolha quem cuida de você</span>
@@ -203,6 +215,13 @@ export default function BookingPage({
             <span style={styles.stepTag}>ETAPA 1</span>
             <h2 style={styles.cardHeading}>Serviço e especialista</h2>
 
+            <label htmlFor="booking-person" style={styles.label}>Para quem é o atendimento?</label>
+            <select id="booking-person" className="auth-input" value={dependenteSelecionado} onChange={e => { setDependenteSelecionado(e.target.value); setErro(''); }} style={{ marginBottom: '12px' }}>
+              <option value="">Para mim — {nomeTitular}</option>
+              {dependentes.map(item => <option key={item.id} value={String(item.id)}>{item.nome} — {item.parentesco}</option>)}
+            </select>
+            {aoGerenciarDependentes && <button type="button" className="booking-manage-dependents" onClick={aoGerenciarDependentes}>Cadastrar ou consultar dependentes</button>}
+
             <label style={styles.label}>Selecione o serviço</label>
             <select
               value={servicoSelecionado}
@@ -228,7 +247,7 @@ export default function BookingPage({
               {!profissionais.length && <option value="">Nenhum profissional disponível</option>}
               {profissionais.map(item => <option key={item.id} value={item.nome}>{item.nome} — {item.cargo}</option>)}
             </select>
-            <div style={styles.specialistCard}>
+            {profissionalAtual && <div style={styles.specialistCard}>
               <div style={styles.avatarCircle}>{dadosServico.iniciais}</div>
 
               <div style={{ flex: 1 }}>
@@ -240,11 +259,10 @@ export default function BookingPage({
               </div>
 
               <span style={styles.checkMark}>✓</span>
-            </div>
+            </div>}
 
             <p style={styles.helperNote}>
-              Escolha entre os profissionais que atendem este serviço. Os horários
-              disponíveis são atualizados conforme a agenda de cada um.
+              {profissionalAtual ? 'Escolha entre os profissionais que atendem este serviço. Os horários disponíveis são atualizados conforme a agenda de cada um.' : 'Este serviço ainda não está disponível para agendamento online. Os horários serão liberados após a definição do profissional e da duração.'}
             </p>
           </div>
 
@@ -340,7 +358,7 @@ export default function BookingPage({
               <strong style={styles.slotsHeading}>Horários disponíveis</strong>
               {!diaSelecionado ? (
                 <p style={styles.slotsHint}>
-                  Selecione uma data destacada acima para ver os horários.
+                  {profissionalAtual ? 'Selecione uma data destacada acima para ver os horários.' : 'Ainda não há horários liberados para este serviço.'}
                 </p>
               ) : horariosDisponiveis.length === 0 ? (
                 <p style={styles.slotsHint} role="status">
@@ -378,10 +396,11 @@ export default function BookingPage({
             <div style={styles.scissorsBadge}>✂️</div>
 
             <div style={styles.summaryList}>
+              <div style={styles.summaryRow}><span style={styles.summaryLabel}>Pessoa atendida</span><strong style={styles.summaryValue}>{pessoaAtendida}</strong></div>
               <div style={styles.summaryRow}>
                 <span style={styles.summaryLabel}>Profissional</span>
                 <strong style={styles.summaryValue}>
-                  {dadosServico.profissional}
+                  {dadosServico.profissional || 'A definir'}
                 </strong>
               </div>
               <div style={styles.summaryRow}>
@@ -417,7 +436,7 @@ export default function BookingPage({
               <div style={styles.summaryRow}>
                 <span style={styles.summaryLabel}>Duração</span>
                 <strong style={styles.summaryValue}>
-                  {dadosServico.duracao}
+                  {dadosServico.duracao || 'A definir'}
                 </strong>
               </div>
             </div>
@@ -457,12 +476,12 @@ export default function BookingPage({
 
       {reservaEmRevisao && <AgendaDialog titulo="Confira seu agendamento" aoFechar={() => setReservaEmRevisao(null)}>
         <p>Revise os dados. O horário só será reservado quando você confirmar.</p>
-        <div className="agenda-review"><strong>{reservaEmRevisao.servico}</strong><p>{reservaEmRevisao.profissional}</p><p>{reservaEmRevisao.data} · {reservaEmRevisao.horario} às {horarioFinal(reservaEmRevisao.horario, reservaEmRevisao.duracao)}</p><p>{reservaEmRevisao.duracao} · {reservaEmRevisao.valor}</p></div>
+        <div className="agenda-review"><strong>{reservaEmRevisao.servico}</strong><p>Atendimento para: {reservaEmRevisao.pessoaAtendida}</p><p>{reservaEmRevisao.profissional}</p><p>{reservaEmRevisao.data} · {reservaEmRevisao.horario} às {horarioFinal(reservaEmRevisao.horario, reservaEmRevisao.duracao)}</p><p>{reservaEmRevisao.duracao} · {reservaEmRevisao.valor}</p></div>
         {erro && <p className="agenda-error" role="alert">{erro}</p>}
         <div className="agenda-dialog-actions"><button autoFocus type="button" onClick={() => { setReservaEmRevisao(null); setErro(''); }}>Refazer agendamento</button><button type="button" className="btn-burgundy" onClick={confirmarAgendamento}>Confirmar agendamento</button></div>
       </AgendaDialog>}
       {reservaConfirmada && <AgendaDialog titulo="Agendamento confirmado!" aoFechar={() => setReservaConfirmada(null)}>
-        <p role="status">Seu horário foi reservado com sucesso.</p><div className="agenda-review"><strong>{reservaConfirmada.servico}</strong><p>{reservaConfirmada.profissional}</p><p>{reservaConfirmada.data} · {reservaConfirmada.horario} às {horarioFinal(reservaConfirmada.horario, reservaConfirmada.duracao)}</p></div>
+        <p role="status">Seu horário foi reservado com sucesso.</p><div className="agenda-review"><strong>{reservaConfirmada.servico}</strong><p>Atendimento para: {reservaConfirmada.pessoaAtendida}</p><p>{reservaConfirmada.profissional}</p><p>{reservaConfirmada.data} · {reservaConfirmada.horario} às {horarioFinal(reservaConfirmada.horario, reservaConfirmada.duracao)}</p></div>
         <div className="agenda-dialog-actions"><button type="button" autoFocus onClick={() => setReservaConfirmada(null)}>Fechar</button>{aoVerMeusAgendamentos && <button type="button" className="btn-burgundy" onClick={aoVerMeusAgendamentos}>Ver meus agendamentos</button>}</div>
       </AgendaDialog>}
       {/* ==================== MODAL: MEUS AGENDAMENTOS ==================== */}

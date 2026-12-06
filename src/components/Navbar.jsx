@@ -1,215 +1,34 @@
-import { useState } from "react";
-import "./Navbar.css";
-
-export default function Navbar({
-  paginaAtual,
-  mudarPagina,
-  usuarioLogado,
-  aoSair,
-}) {
+import { useEffect, useRef, useState } from 'react';
+import './Navbar.css';
+export default function Navbar({ paginaAtual, mudarPagina, usuarioLogado, tipoUsuario, aoSair }) {
   const [menuAberto, setMenuAberto] = useState(false);
+  const [secao, setSecao] = useState('inicio');
+  const ultimoClique = useRef(0);
+  const destinoPerfil = Number(tipoUsuario) === 2 ? 'admin' : Number(tipoUsuario) === 1 ? 'funcionario' : 'cliente';
+  const links = [['inicio', 'Início'], ['sobre', 'Sobre'], ['profissionais', 'Profissionais'], ['servicos', 'Serviços'], ['contato', 'Contato']];
+  useEffect(() => {
+    if (paginaAtual !== 'inicio') return;
+    const observar = () => { if (Date.now() - ultimoClique.current < 900) return; const visiveis = ['inicio', 'sobre', 'servicos', 'profissionais', 'contato'].filter(id => document.getElementById(id)?.getBoundingClientRect().top <= 190); if (visiveis.length) setSecao(visiveis.at(-1)); };
+    window.addEventListener('scroll', observar, { passive: true });
+    return () => window.removeEventListener('scroll', observar);
+  }, [paginaAtual]);
   const irPara = (e, pagina, ancora) => {
-    e.preventDefault();
-    setMenuAberto(false);
-    mudarPagina(pagina);
-
-    if (ancora) {
-      setTimeout(() => {
-        const el = document.getElementById(ancora);
-        if (el) el.scrollIntoView({ behavior: "smooth" });
-      }, 60);
-    }
+    e.preventDefault(); setMenuAberto(false); ultimoClique.current = Date.now();
+    setSecao(ancora || pagina); mudarPagina(pagina);
+    if (ancora) setTimeout(() => document.getElementById(ancora)?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
-
-  return (
-    <header className="site-navbar" style={styles.header}>
-      <div
-        className="container site-navbar-container"
-        style={styles.navContainer}
-      >
-        {/* 1. Esquerda: Logo */}
-        <a
-          href="#inicio"
-          onClick={(e) => irPara(e, "inicio")}
-          style={styles.logoWrapper}
-        >
-          <span style={styles.logoTitle}>FRED.</span>
-          <span style={styles.logoSub}>CABELEIREIROS</span>
-        </a>
-
-        {/* 2. Centro: Links */}
-        <button
-          className="navbar-menu-toggle"
-          type="button"
-          aria-expanded={menuAberto}
-          aria-controls="main-navigation"
-          onClick={() => setMenuAberto((aberto) => !aberto)}
-        >
-          {menuAberto ? "Fechar menu ×" : "Menu ☰"}
-        </button>
-        <nav
-          id="main-navigation"
-          aria-label="Navegação principal"
-          className={`nav-center-links ${menuAberto ? "nav-is-open" : ""}`}
-          style={styles.navLinks}
-        >
-          <a
-            href="#inicio"
-            onClick={(e) => irPara(e, "inicio")}
-            style={paginaAtual === "inicio" ? styles.linkActive : styles.link}
-          >
-            Início
-          </a>
-          <a
-            href="#sobre"
-            onClick={(e) => irPara(e, "inicio", "sobre")}
-            style={styles.link}
-          >
-            Sobre
-          </a>
-          <a
-            href="#profissionais"
-            onClick={(e) => irPara(e, "inicio", "profissionais")}
-            style={styles.link}
-          >
-            Profissionais
-          </a>
-          <a
-            href="#servicos"
-            onClick={(e) => irPara(e, "inicio", "servicos")}
-            style={paginaAtual === "servicos" ? styles.linkActive : styles.link}
-          >
-            Serviços
-          </a>
-          <a
-            href="#contato"
-            onClick={(e) => irPara(e, "inicio", "contato")}
-            style={styles.link}
-          >
-            Contato
-          </a>
-        </nav>
-
-        {/* 3. Direita: Entrar ou Perfil do Cliente + Botão Agendar */}
-        <div className="navbar-actions" style={styles.actions}>
-          {usuarioLogado ? (
-            <div style={styles.userBadge}>
-              {/* Clicar na foto ou no nome agora leva direto à Área do Cliente */}
-              <div
-                onClick={() => mudarPagina("cliente")}
-                style={styles.userInfoClickable}
-                title="Ir para minha área"
-              >
-                <img
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80"
-                  alt={usuarioLogado}
-                  style={styles.userAvatar}
-                />
-                <span style={styles.userName}>Olá, {usuarioLogado}</span>
-              </div>
-
-              <button onClick={aoSair} style={styles.logoutBtn}>
-                Sair
-              </button>
-            </div>
-          ) : (
-            <a
-              href="#login"
-              onClick={(e) => irPara(e, "login")}
-              style={
-                paginaAtual === "login"
-                  ? styles.loginLinkActive
-                  : styles.loginLink
-              }
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              Entrar
-            </a>
-          )}
-
-          <a
-            href="#agendar"
-            onClick={(e) => irPara(e, "agendamento")}
-            className="btn-burgundy"
-          >
-            Agendar Horário
-          </a>
-        </div>
-      </div>
-      {/* Atalhos provisórios para conferir as telas antes da integração do login. */}
-      <nav
-        aria-label="Acesso provisório às áreas internas"
-        style={styles.previewBar}
-      >
-        <div className="container" style={styles.previewLinks}>
-          <span style={styles.previewLabel}>Visualização provisória:</span>
-          {[
-            { pagina: "cliente", nome: "Área do cliente" },
-            { pagina: "funcionario", nome: "Área do funcionário" },
-            { pagina: "admin", nome: "Admin Fred" },
-          ].map(({ pagina, nome }) => (
-            <a
-              key={pagina}
-              href={`#${pagina}`}
-              onClick={(e) => irPara(e, pagina)}
-              aria-current={paginaAtual === pagina ? "page" : undefined}
-              style={
-                paginaAtual === pagina
-                  ? styles.previewLinkActive
-                  : styles.previewLink
-              }
-            >
-              {nome}
-            </a>
-          ))}
-        </div>
-      </nav>
-    </header>
-  );
+  const ativo = paginaAtual === 'inicio' ? secao : paginaAtual;
+  return <header className="site-navbar" style={styles.header}>
+    <div className="container site-navbar-container" style={styles.navContainer}>
+      <a href="#inicio" onClick={e => irPara(e, 'inicio')} style={styles.logoWrapper}><span style={styles.logoTitle}>FRED.</span><span style={styles.logoSub}>CABELEIREIROS</span></a>
+      <button className="navbar-menu-toggle" type="button" aria-expanded={menuAberto} aria-controls="main-navigation" onClick={() => setMenuAberto(!menuAberto)}>{menuAberto ? 'Fechar menu ×' : 'Menu ☰'}</button>
+      <nav id="main-navigation" aria-label="Navegação principal" className={`nav-center-links ${menuAberto ? 'nav-is-open' : ''}`} style={styles.navLinks}>{links.map(([id, titulo]) => <a key={id} href={`#${id}`} aria-current={ativo === id ? 'location' : undefined} onClick={e => irPara(e, 'inicio', id === 'inicio' ? undefined : id)} style={ativo === id ? styles.linkActive : styles.link}>{titulo}</a>)}</nav>
+      <div className="navbar-actions" style={styles.actions}>{usuarioLogado ? <div style={styles.userBadge}><button className="nav-profile-button" onClick={() => mudarPagina(destinoPerfil)}>Olá, {usuarioLogado}</button><button onClick={aoSair} style={styles.logoutBtn}>Sair</button></div> : <><a href="#login" onClick={e => irPara(e, 'login')} style={styles.loginLink}>Entrar</a><a href="#cadastro" onClick={e => irPara(e, 'cadastro')} className="nav-register" aria-current={paginaAtual === 'cadastro' ? 'page' : undefined}>Criar conta</a></>}
+      <a href="#agendar" onClick={e => irPara(e, 'agendamento')} className="btn-burgundy">Agendar horário</a></div>
+    </div>
+  </header>;
 }
-
 const styles = {
-  previewBar: {
-    borderTop: "1px solid var(--border-warm)",
-    backgroundColor: "var(--bg-page)",
-  },
-  previewLinks: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexWrap: "wrap",
-    gap: "10px 24px",
-    padding: "10px 0",
-  },
-  previewLabel: {
-    fontSize: "0.75rem",
-    color: "var(--text-muted)",
-  },
-  previewLink: {
-    color: "var(--espresso)",
-    fontSize: "0.82rem",
-    fontWeight: 500,
-    textDecoration: "none",
-    padding: "3px 0",
-  },
-  previewLinkActive: {
-    color: "var(--burgundy)",
-    fontSize: "0.82rem",
-    fontWeight: 700,
-    textDecoration: "none",
-    padding: "3px 0",
-    borderBottom: "2px solid var(--gold)",
-  },
   header: {
     backgroundColor: "var(--bg-cream)",
     borderBottom: "1px solid var(--border-warm)",

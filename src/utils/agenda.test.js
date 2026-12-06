@@ -17,6 +17,7 @@ import {
   reservasAfetadas,
   validarBloqueio,
   validarCancelamento,
+  validarStatusAtendimento,
 } from "./agenda.js";
 
 const servico = { profissional: "Fred", duracao: "60 min" };
@@ -232,4 +233,29 @@ test('reservas, cancelamentos, outros serviços e conclusões futuras não conta
   assert.equal(fidelidadeCortes(invalidos, agora).cortes, 0);
   assert.equal(fidelidadeCortes([...cortes, cortes[0]], agora).cortes, 10);
   assert.equal(fidelidadeCortes([{ ...cortes[0], servico: 'Combo Corte + Barba' }], agora).cortes, 1);
+});
+
+
+test('confirmar pendente e concluir após término, inclusive no dia seguinte, respeita os estados', () => {
+  const agora = new Date('2026-12-05T15:00:00');
+  const item = { id: 31, data: '05/12/2026', horario: '13:00', duracao: '180 min', status: 'Pendente' };
+  assert.equal(validarStatusAtendimento(item, 'Confirmado', agora), '');
+  assert.notEqual(validarStatusAtendimento(item, 'Concluído', agora), '');
+  assert.notEqual(validarStatusAtendimento({ ...item, status: 'Confirmado' }, 'Concluído', agora), '');
+  assert.equal(validarStatusAtendimento({ ...item, status: 'Confirmado' }, 'Concluído', new Date('2026-12-05T16:00:00')), '');
+  assert.equal(validarStatusAtendimento({ ...item, data: '04/12/2026', status: 'Confirmado' }, 'Concluído', agora), '');
+  for (const status of ['Cancelado', 'Concluído']) {
+    assert.notEqual(validarStatusAtendimento({ ...item, status }, 'Confirmado', agora), '');
+    assert.notEqual(validarStatusAtendimento({ ...item, status }, 'Concluído', agora), '');
+  }
+});
+
+test('concluir o décimo corte atualiza o brinde; confirmar reserva não incrementa fidelidade', () => {
+  const agora = new Date('2026-12-05T15:00:00');
+  const item = { data: '04/12/2026', horario: '13:00', duracao: '45 min', servico: 'Corte Masculino', status: 'Concluído' };
+  const historico = Array.from({ length: 9 }, (_, id) => ({ ...item, id }));
+  const reserva = { ...item, id: 10, status: 'Confirmado' };
+  assert.equal(fidelidadeCortes([...historico, reserva], agora).brindeLiberado, false);
+  assert.equal(validarStatusAtendimento(reserva, 'Concluído', agora), '');
+  assert.equal(fidelidadeCortes([...historico, { ...reserva, status: 'Concluído' }], agora).brindeLiberado, true);
 });

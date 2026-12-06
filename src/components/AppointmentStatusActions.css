@@ -1,0 +1,4 @@
+.appointment-status-actions { margin: 16px 0; }
+.appointment-status-actions > button { width: 100%; }
+.appointment-status-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.appointment-status-hint { font-size: .8rem; color: var(--text-muted); margin-top: 10px; }

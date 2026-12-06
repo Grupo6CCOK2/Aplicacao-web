@@ -13,7 +13,7 @@ export default function ContactPage() {
 
   const handleEnviar = (e) => {
     e.preventDefault();
-    setEnviado(true);
+    setEnviado(false);
     setNome("");
     setTelefone("");
     setEmail("");
@@ -73,6 +73,7 @@ export default function ContactPage() {
           <span style={styles.kicker}>ATENDIMENTO DIRETO</span>
           <h2 style={styles.formTitle}>Enviar mensagem</h2>
 
+          <p className="agenda-status-note">O envio de mensagens ficará disponível em breve.</p>
           <form onSubmit={handleEnviar}>
             <div className="form-row-2" style={styles.fieldGroup}>
               <div>
@@ -149,6 +150,7 @@ export default function ContactPage() {
 
             <button
               type="submit"
+              disabled
               className="btn-burgundy"
               style={styles.fullBtn}
             >

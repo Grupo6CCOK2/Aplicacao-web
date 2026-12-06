@@ -27,3 +27,17 @@
 @media(max-width: 1200px) { .service-admin-grid { grid-template-columns: minmax(0, 1fr); } }
 @media(max-width: 700px) { .service-editor-grid { grid-template-columns: minmax(0, 1fr); } .service-editor { padding: 20px; } .service-admin-card { grid-template-columns: 100px minmax(0, 1fr); } }
 
+.service-admin-card-featured { border: 2px solid var(--burgundy); box-shadow: 0 6px 18px rgba(141,34,53,.09); }
+.service-featured-badge { display: table; background: var(--burgundy); color: white; font-size: .72rem; font-weight: 700; border-radius: 6px; padding: 5px 9px; margin-bottom: 10px; }
+.service-change-replacement { background: transparent; border: 0; color: var(--burgundy); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer; }
+.service-highlight-options { border: 0; padding: 0; margin: 20px 0; min-width: 0; }
+.service-highlight-options legend { font-size: .8rem; color: var(--text-muted); margin-bottom: 10px; }
+.service-editor .service-highlight-options label { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border-warm); border-radius: 10px; padding: 12px; cursor: pointer; font-weight: 400; margin-bottom: 10px; }
+.service-editor .service-highlight-options label.is-selected { border: 2px solid var(--burgundy); background: var(--bg-cream); padding: 11px; }
+.service-editor .service-highlight-options input { width: auto; margin: 0; accent-color: var(--burgundy); flex-shrink: 0; }
+.service-highlight-options img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.service-highlight-options span { min-width: 0; overflow-wrap: anywhere; }
+.service-highlight-options strong, .service-highlight-options small { display: block; }
+.service-highlight-options small { color: var(--text-muted); margin-top: 5px; }
+.service-highlight-options label:focus-within { outline: 2px solid var(--burgundy); outline-offset: 3px; }
+.service-editor button:disabled { opacity: .55; cursor: wait; }

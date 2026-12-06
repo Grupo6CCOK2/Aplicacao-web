@@ -4,7 +4,7 @@
 
 - Este é o front-end React/Vite do Fred Cabeleireiros. A pasta de trabalho do site é `D:\Importante\Programação\HexaDevs`.
 - O projeto Java fica em `D:\Importante\Programação\Java`. Avise o usuário antes de alterar qualquer arquivo nessa pasta.
-- O foco atual é o front-end. A integração com Java e banco de dados está pendente; não apresente simulações como funcionalidades integradas.
+- O front-end consome os endpoints existentes do Java em `src/api`. Não altere o back-end sem avisar previamente o usuário. Operações não suportadas devem informar a limitação, sem simular sucesso.
 - Explique as alterações em português e de forma simples. O usuário está aprendendo React.
 
 ## Organização
@@ -22,7 +22,7 @@
 - O programa de fidelidade avisa sobre um brinde para retirar após dez cortes concluídos. Não oferece corte grátis automaticamente.
 - Bloqueios administrativos de dia ou faixa de horário afetam o salão inteiro e ficam em uma aba própria.
 - Horários ocupados devem ficar ocultos na seleção para novos agendamentos. Considere toda a duração do serviço e o profissional envolvido.
-- Os atalhos para áreas internas na navegação são provisórios para visualização.
+- Os atalhos para áreas internas exigem sessão autenticada. O acesso visual respeita o tipo de usuário retornado pela API; as permissões precisam também ser garantidas pelo servidor.
 
 ## Verificação e documentação
 

@@ -1,3 +1,4 @@
+import './ServiceHighlights.css';
 import { contato } from "../data/contato";
 import { servicosIniciais } from "../data/servicos";
 
@@ -5,7 +6,7 @@ import { funcionariosIniciais } from "../data/funcionarios";
 
 export default function HomeSections({ aoVerServicos, aoAgendar, servicos = servicosIniciais, funcionarios = funcionariosIniciais }) {
   const equipe = funcionarios.filter(item => item.status === "Ativo");
-  const destaques = servicos.filter(item => item.ativo !== false && item.destaque);
+  const destaques = servicos.filter(item => item.ativo !== false && item.destaque).slice(0, 3);
   return (
     <>
       {/* BLOCO 2: Sobre o Salão (Texto + Mini-cards à esquerda, Foto à direita) */}
@@ -64,7 +65,7 @@ export default function HomeSections({ aoVerServicos, aoAgendar, servicos = serv
 
           <div className="cards-grid">
             {destaques.map((item) => (
-              <article key={item.titulo} style={styles.card}>
+              <article key={item.id || item.titulo} className="service-catalog-card service-catalog-card-featured" style={styles.card}>
                 <div style={styles.cardImgWrapper}>
                   {item.destaque && (
                     <span style={styles.tagDestaque}>DESTAQUE</span>
@@ -81,9 +82,9 @@ export default function HomeSections({ aoVerServicos, aoAgendar, servicos = serv
                   <p style={styles.cardDesc}>{item.descricao}</p>
 
                   <div style={styles.cardFooter}>
-                    <span style={styles.duration}>⏱ {item.duracao}</span>
+                    {item.duracao && <span style={styles.duration}>⏱ {item.duracao}</span>}
                     <strong style={styles.price}>
-                      A partir de {item.preco}
+                      {item.preco}
                     </strong>
                   </div>
                 </div>
@@ -238,7 +239,6 @@ const styles = {
     backgroundColor: "#ffffff",
     borderRadius: "var(--radius-md)",
     overflow: "hidden",
-    border: "1px solid var(--border-warm)",
     boxShadow: "0 8px 20px rgba(17, 18, 20, 0.05)",
     display: "flex",
     flexDirection: "column",

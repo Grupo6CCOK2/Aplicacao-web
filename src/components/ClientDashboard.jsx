@@ -3,11 +3,13 @@ import "./ClientDashboard.css";
 import CancelBookingDialog from "./CancelBookingDialog";
 import LoyaltyCard from "./LoyaltyCard";
 import ClientOverview from "./ClientOverview";
-import { horarioFinal, podeCancelar } from "../utils/agenda";
+import { dataLocal, formatarData, horarioFinal, podeCancelar, separarAgendamentos } from "../utils/agenda";
+import { nomeValido, emailValido, limparNome, validarDependente } from "../utils/cadastro";
 import { useAgora } from "../hooks/useAgora";
 
 export default function ClientDashboard({
   abaInicial = 'inicio',
+  integrado = false,
   aoIrParaAgendamento,
   aoSair,
   agendamentos,
@@ -16,11 +18,18 @@ export default function ClientDashboard({
   aoSalvarPerfil,
   dependentes,
   setDependentes,
+  aoCadastrarDependente,
 }) {
   const agora = useAgora();
+  const grupos = separarAgendamentos(agendamentos, agora);
+  const [senhaConfirmacao, setSenhaConfirmacao] = useState('');
+  const [erroPerfil, setErroPerfil] = useState('');
+  const [salvando, setSalvando] = useState(false);
   const [cancelando, setCancelando] = useState(null);
   const [avisoCancelamento, setAvisoCancelamento] = useState("");
   const [abaAtiva, setAbaAtiva] = useState(abaInicial);
+
+  const lista = abaAtiva === 'historico' ? grupos.historico : grupos.abertos;
 
   // Estado do perfil do usuário editável
   const [nomeUsuario, setNomeUsuario] = useState(perfilCliente.nome);
@@ -32,16 +41,24 @@ export default function ClientDashboard({
   // Estado de Dependentes
   const [novoNomeDep, setNovoNomeDep] = useState("");
   const [novoParentesco, setNovoParentesco] = useState("Filho(a)");
+  const [novoNascimentoDep, setNovoNascimentoDep] = useState('');
+  const [erroDependente, setErroDependente] = useState('');
+  const [avisoDependente, setAvisoDependente] = useState('');
+  const [salvandoDependente, setSalvandoDependente] = useState(false);
 
-  const adicionarDependente = (e) => {
+  const adicionarDependente = async (e) => {
     e.preventDefault();
-    if (!novoNomeDep.trim()) return;
-
-    setDependentes([
-      ...dependentes,
-      { id: Date.now(), nome: novoNomeDep, parentesco: novoParentesco },
-    ]);
-    setNovoNomeDep("");
+    if (salvandoDependente) return;
+    const dados = { nome: novoNomeDep.trim(), parentesco: novoParentesco, dataNascimento: novoNascimentoDep };
+    const problema = validarDependente(dados);
+    if (problema) { setErroDependente(problema); return; }
+    setSalvandoDependente(true); setErroDependente(''); setAvisoDependente('');
+    try {
+      if (integrado) { const resultado = await aoCadastrarDependente(dados); if (!resultado.ok) { setErroDependente(resultado.erro); return; } }
+      else setDependentes([...dependentes, { id: Date.now(), ...dados }]);
+      setNovoNomeDep(''); setNovoNascimentoDep(''); setAvisoDependente('Dependente cadastrado. Você já pode selecioná-lo no agendamento.');
+    } catch { setErroDependente('Não foi possível cadastrar o dependente. Tente novamente.'); }
+    finally { setSalvandoDependente(false); }
   };
 
   const removerDependente = (id) => {
@@ -67,6 +84,7 @@ export default function ClientDashboard({
           >
             Meus agendamentos
           </button>
+          <button aria-current={abaAtiva === 'historico' ? 'page' : undefined} onClick={() => setAbaAtiva('historico')} style={abaAtiva === 'historico' ? styles.sidebarItemActive : styles.sidebarItem}>Histórico</button>
           <button aria-current={abaAtiva === 'fidelidade' ? 'page' : undefined} onClick={() => setAbaAtiva('fidelidade')} style={abaAtiva === 'fidelidade' ? styles.sidebarItemActive : styles.sidebarItem}>Programa de fidelidade</button>
           <button
             aria-current={abaAtiva === "perfil" ? "page" : undefined}
@@ -91,15 +109,14 @@ export default function ClientDashboard({
         {abaAtiva === 'inicio' && <ClientOverview nome={nomeUsuario} agendamentos={agendamentos} agora={agora} aoAgendar={aoIrParaAgendamento} aoVerAgendamentos={() => setAbaAtiva('agendamentos')} />}
         {abaAtiva === 'fidelidade' && <div><h1 style={styles.pageTitle}>Programa de fidelidade</h1><LoyaltyCard agendamentos={agendamentos} agora={agora} /></div>}
         {/* ================= ABA 1: AGENDAMENTOS ================= */}
-        {abaAtiva === "agendamentos" && (
+        {["agendamentos", "historico"].includes(abaAtiva) && (
           <div>
             <div className="client-header" style={styles.topHeaderRow}>
               <div>
                 <span style={styles.kicker}>MINHA CONTA</span>
-                <h1 style={styles.pageTitle}>Olá, {nomeUsuario}</h1>
+                <h1 style={styles.pageTitle}>{abaAtiva === "historico" ? "Histórico de agendamentos" : "Meus agendamentos"}</h1>
                 <p style={styles.pageSubtitle}>
-                  Acompanhe seus horários agendados ou marque um novo
-                  atendimento.
+                  {abaAtiva === "historico" ? "Consulte seus atendimentos anteriores e cancelamentos." : "Seus próximos atendimentos e horários em aberto."}
                 </p>
               </div>
 
@@ -114,17 +131,17 @@ export default function ClientDashboard({
               style={styles.card}
             >
               <div className="client-card-header">
-                <h2 style={styles.cardHeading}>Meus agendamentos</h2>
+                <h2 style={styles.cardHeading}>{abaAtiva === "historico" ? "Atendimentos anteriores" : "Agendamentos em aberto"}</h2>
                 <span className="client-count">
-                  {agendamentos.length}{" "}
-                  {agendamentos.length === 1 ? "agendamento" : "agendamentos"}
+                  {lista.length}{" "}
+                  {lista.length === 1 ? "agendamento" : "agendamentos"}
                 </span>
               </div>
 
-              {agendamentos.length === 0 ? (
+              {lista.length === 0 ? (
                 <div style={styles.emptyBox}>
                   <p style={styles.emptyText}>
-                    Você não possui agendamentos no momento.
+                    {abaAtiva === "historico" ? "Seu histórico ainda está vazio." : "Você não possui agendamentos em aberto."}
                   </p>
                   <button onClick={aoIrParaAgendamento} style={styles.linkBtn}>
                     Fazer meu primeiro agendamento →
@@ -132,7 +149,7 @@ export default function ClientDashboard({
                 </div>
               ) : (
                 <div style={styles.listContainer}>
-                  {agendamentos.map((item) => (
+                  {lista.map((item) => (
                     <div
                       key={item.id}
                       className="client-booking"
@@ -164,6 +181,7 @@ export default function ClientDashboard({
                       </div>
                       <div style={styles.bookingInfo}>
                         <span style={styles.serviceTitle}>{item.servico}</span>
+                        <span style={styles.bookingDetails}>Atendimento para: <strong>{item.pessoaAtendida || perfilCliente.nome}</strong></span>
                         <span style={styles.bookingDetails}>
                           Profissional: <strong>{item.profissional}</strong>
                         </span>
@@ -196,7 +214,7 @@ export default function ClientDashboard({
                         >
                           Cancelar
                         </button>}
-                        {item.status === "Cancelado" && <span className="agenda-status-note">{item.canceladoPor === "admin" ? "Cancelado pelo salão" : "Cancelado por você"}{item.motivoCancelamento ? `: ${item.motivoCancelamento}` : ""}</span>}
+                        {item.status === "Cancelado" && <span className="agenda-status-note">{item.canceladoPor === "admin" ? "Cancelado pelo salão" : item.canceladoPor === "cliente" ? "Cancelado por você" : "Agendamento cancelado"}{item.motivoCancelamento ? `: ${item.motivoCancelamento}` : ""}</span>}
                       </div>
                     </div>
                   ))}
@@ -219,24 +237,29 @@ export default function ClientDashboard({
               </div>
             </div>
 
-            <div className="client-profile-grid" style={styles.profileGrid}>
+            <div className={`client-profile-grid ${integrado ? "client-integrated-profile" : ""}`} style={styles.profileGrid}>
               {/* Card de Dados Pessoais e Foto */}
               <form
                 className="client-card"
                 style={styles.card}
                 onChange={() => setPerfilSalvo(false)}
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  aoSalvarPerfil({
+                  if (salvando) return;
+                  if (!nomeValido(nomeUsuario) || !emailValido(email) || !/^\d{11}$/.test(telefone.replace(/\D/g, ''))) { setErroPerfil('Confira seu nome, e-mail e WhatsApp com DDD e 11 dígitos.'); return; }
+                  setSalvando(true); setErroPerfil('');
+                  try { const resultado = await aoSalvarPerfil({
                     nome: nomeUsuario.trim(),
                     telefone: telefone.trim(),
                     email: email.trim(),
-                    foto: fotoPerfil,
+                    foto: fotoPerfil, senha: senhaConfirmacao,
                   });
-                  setPerfilSalvo(true);
+                  if (resultado?.ok === false) { setErroPerfil(resultado.erro); return; }
+                  setPerfilSalvo(true); setSenhaConfirmacao('');
+                  } catch { setErroPerfil('Não foi possível salvar o perfil.'); } finally { setSalvando(false); }
                 }}
               >
-                <h2 style={styles.cardHeading}>Dados Pessoais</h2>
+                <h2 style={styles.cardHeading}>Dados Pessoais</h2>{erroPerfil && <p className="agenda-error" role="alert">{erroPerfil}</p>}{integrado && <label style={styles.label}>Senha atual para confirmar as alterações<input className="auth-input" type="password" required value={senhaConfirmacao} onChange={e => setSenhaConfirmacao(e.target.value)} autoComplete="current-password" /></label>}
 
                 <div className="client-avatar-row" style={styles.avatarEditRow}>
                   <img
@@ -250,6 +273,7 @@ export default function ClientDashboard({
                     </label>
                     <input
                       id="client-photo"
+                      disabled={integrado}
                       type="text"
                       value={fotoPerfil}
                       onChange={(e) => setFotoPerfil(e.target.value)}
@@ -257,8 +281,7 @@ export default function ClientDashboard({
                       placeholder="Cole o link da sua foto aqui"
                     />
                     <span style={styles.hintText}>
-                      Dica: Você pode colar o link de qualquer imagem da
-                      internet.
+                      {integrado ? "A troca de foto ficará disponível em breve." : "Você pode colar o link de uma imagem da internet."}
                     </span>
                   </div>
                 </div>
@@ -317,7 +340,7 @@ export default function ClientDashboard({
                     role="status"
                     style={{ color: "var(--text-muted)", marginTop: "12px" }}
                   >
-                    Alterações salvas nesta sessão.
+                    {integrado ? "Dados salvos no servidor." : "Alterações salvas nesta sessão."}
                   </p>
                 )}
               </form>
@@ -325,6 +348,7 @@ export default function ClientDashboard({
               {/* Card de Dependentes */}
               <div className="client-card" style={styles.card}>
                 <h2 style={styles.cardHeading}>Gerenciar Dependentes</h2>
+                {avisoDependente && <p className="agenda-notice" role="status">{avisoDependente}</p>}
                 <p style={styles.subtext}>
                   Cadastre dependentes para poder agendar horários em nome deles
                   na mesma conta.
@@ -349,13 +373,14 @@ export default function ClientDashboard({
                             {" "}
                             • {dep.parentesco}
                           </span>
+                          <p style={styles.subtext}>{dep.dataNascimento ? `Nascimento: ${formatarData(dep.dataNascimento)}` : 'Nascimento não informado no cadastro antigo.'}</p>
                         </div>
-                        <button
+                        {!integrado && <button
                           onClick={() => removerDependente(dep.id)}
                           style={styles.removeDepBtn}
                         >
                           Remover
-                        </button>
+                        </button>}
                       </div>
                     ))
                   )}
@@ -364,6 +389,8 @@ export default function ClientDashboard({
                 {/* Formulário para adicionar novo dependente */}
                 <form onSubmit={adicionarDependente} style={styles.addDepForm}>
                   <h3 style={styles.smallHeading}>Adicionar novo dependente</h3>
+                  <div style={{ marginBottom: '12px' }}><label htmlFor="client-dependent-birth" style={styles.label}>Data de nascimento *</label><input id="client-dependent-birth" className="auth-input" type="date" required max={dataLocal()} value={novoNascimentoDep} onChange={e => setNovoNascimentoDep(e.target.value)} /></div>
+                  {erroDependente && <p className="agenda-error" role="alert">{erroDependente}</p>}
                   <div className="form-row-2" style={{ marginBottom: "12px" }}>
                     <div>
                       <label
@@ -375,9 +402,11 @@ export default function ClientDashboard({
                       <input
                         id="client-dependent-name"
                         type="text"
+                        required
+                        maxLength={45}
                         placeholder="Nome do dependente"
                         value={novoNomeDep}
-                        onChange={(e) => setNovoNomeDep(e.target.value)}
+                        onChange={(e) => setNovoNomeDep(limparNome(e.target.value))}
                         className="auth-input"
                       />
                     </div>
@@ -402,10 +431,11 @@ export default function ClientDashboard({
                   </div>
                   <button
                     type="submit"
+                    disabled={salvandoDependente}
                     className="btn-gold"
                     style={{ width: "100%" }}
                   >
-                    + Adicionar Dependente
+                    {salvandoDependente ? 'Salvando dependente...' : '+ Adicionar Dependente'}
                   </button>
                 </form>
               </div>
@@ -413,7 +443,7 @@ export default function ClientDashboard({
           </div>
         )}
       </div>
-      {cancelando && <CancelBookingDialog agendamento={cancelando} aoFechar={() => setCancelando(null)} aoConfirmar={(id, motivo) => { const resultado = cancelarAgendamento(id, motivo); if (resultado.ok) setAvisoCancelamento("Agendamento cancelado. O horário foi liberado."); return resultado; }} />}
+      {cancelando && <CancelBookingDialog agendamento={cancelando} aoFechar={() => setCancelando(null)} aoConfirmar={async (id, motivo) => { const resultado = await cancelarAgendamento(id, motivo); if (resultado.ok) setAvisoCancelamento("Agendamento cancelado. O horário foi liberado."); return resultado; }} />}
     </div>
   );
 }

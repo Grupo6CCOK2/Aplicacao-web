@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import DependentsFields from "./DependentsFields";
+import { dataLocal } from "../utils/agenda";
+import { emailValido, limparNome, limparTelefone, validarCadastro } from "../utils/cadastro";
 import fotoLogin from "../assets/foto-login.avif";
 
 export default function AuthPage({
@@ -8,6 +9,7 @@ export default function AuthPage({
   aoConcluirCadastro,
 }) {
   const [aba, setAba] = useState(modoInicial);
+  const [limiteNascimento] = useState(() => { const ontem = new Date(); ontem.setDate(ontem.getDate() - 1); return dataLocal(ontem); });
   const [mostrarSenha, setMostrarSenha] = useState(false);
 
   // Campos de Login
@@ -24,7 +26,9 @@ export default function AuthPage({
   const [sobrenome, setSobrenome] = useState("");
   const [nascimento, setNascimento] = useState("");
   const [telefone, setTelefone] = useState("");
-  const [dependentesCadastro, setDependentesCadastro] = useState([]);
+  const [enviando, setEnviando] = useState(false);
+  const [erroAuth, setErroAuth] = useState('');
+  const [aviso, setAviso] = useState('');
   const [erroCadastro, setErroCadastro] = useState("");
   const [emailCadastro, setEmailCadastro] = useState("");
   const [senhaCadastro, setSenhaCadastro] = useState("");
@@ -41,46 +45,30 @@ export default function AuthPage({
     return () => clearInterval(timer);
   }, [linkEnviado, segundosRestantes]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const nomeExibicao = emailLogin.split("@")[0] || "Cliente";
-    aoConcluirAuth(nomeExibicao);
+    if (enviando) return;
+    if (!emailValido(emailLogin)) { setErroAuth('Informe um e-mail válido, como nome@exemplo.com.'); return; }
+    setEnviando(true); setErroAuth('');
+    try { const resultado = await aoConcluirAuth({ email: emailLogin.trim().toLowerCase(), senha: senhaLogin }); if (!resultado.ok) setErroAuth(resultado.erro); }
+    catch { setErroAuth('Não foi possível entrar. Tente novamente.'); }
+    finally { setEnviando(false); }
   };
-
-  const handleCadastro = (e) => {
+  const handleCadastro = async (e) => {
     e.preventDefault();
-    if (senhaCadastro !== confirmarSenha) {
-      setErroCadastro("As senhas não coincidem. Verifique e tente novamente.");
-      return;
-    }
-    if (dependentesCadastro.some((item) => !item.nome.trim())) {
-      setErroCadastro(
-        "Preencha o nome de todos os dependentes ou remova as linhas vazias.",
-      );
-      return;
-    }
-    setErroCadastro("");
-    aoConcluirCadastro({
-      perfil: {
-        nome: nome.trim(),
-        sobrenome: sobrenome.trim(),
-        nascimento,
-        telefone,
-        email: emailCadastro,
-        foto: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
-      },
-      dependentes: dependentesCadastro.map((item) => ({
-        ...item,
-        nome: item.nome.trim(),
-      })),
-    });
+    if (enviando) return;
+    const dados = { nome, sobrenome, nascimento, telefone, email: emailCadastro, senha: senhaCadastro, confirmarSenha };
+    const problema = validarCadastro(dados);
+    if (problema) { setErroCadastro(problema); return; }
+    setEnviando(true); setErroCadastro('');
+    try {
+      const resultado = await aoConcluirCadastro(dados);
+      if (!resultado.ok) { setErroCadastro(resultado.erro); return; }
+      setEmailLogin(emailCadastro); setSenhaLogin(''); setSenhaCadastro(''); setConfirmarSenha(''); setAba('login'); setAviso('Conta criada com sucesso. Entre com seu e-mail e senha.');
+    } catch { setErroCadastro('Não foi possível criar sua conta. Tente novamente.'); }
+    finally { setEnviando(false); }
   };
-
-  const handleEnviarLink = (e) => {
-    e.preventDefault();
-    setLinkEnviado(true);
-    setSegundosRestantes(45);
-  };
+  const handleEnviarLink = e => { e.preventDefault(); setErroAuth('Para recuperar seu acesso, entre em contato com o salão.'); };
 
   const abrirRecuperacao = (e) => {
     e.preventDefault();
@@ -91,7 +79,7 @@ export default function AuthPage({
   };
 
   const emailRecuperarValido =
-    emailRecuperar.includes("@") && emailRecuperar.includes(".");
+    emailValido(emailRecuperar);
 
   return (
     <section className="auth-split">
@@ -116,11 +104,11 @@ export default function AuthPage({
             </div>
             <div style={styles.benefitItem}>
               <span style={styles.checkIcon}>✓</span>
-              <span>Lembretes automáticos no seu WhatsApp</span>
+              <span>Seu histórico de agendamentos em um só lugar</span>
             </div>
             <div style={styles.benefitItem}>
               <span style={styles.checkIcon}>✓</span>
-              <span>Cadastro de dependentes em uma única conta</span>
+              <span>Acompanhamento de horários na sua conta</span>
             </div>
           </div>
         </div>
@@ -151,7 +139,7 @@ export default function AuthPage({
 
           {/* ================= 1. FORMULÁRIO DE LOGIN ================= */}
           {aba === "login" && (
-            <form onSubmit={handleLogin}>
+            <form onSubmit={handleLogin}>{aviso && <p className="agenda-notice" role="status">{aviso}</p>}{erroAuth && <p className="agenda-error" role="alert">{erroAuth}</p>}
               <div style={styles.formHeader}>
                 <span style={styles.kicker}>BEM-VINDO DE VOLTA</span>
                 <h1 style={styles.title}>Acessar minha conta</h1>
@@ -194,10 +182,7 @@ export default function AuthPage({
               </div>
 
               <div style={styles.optionsRow}>
-                <label style={styles.checkboxLabel}>
-                  <input type="checkbox" style={styles.checkbox} />
-                  <span>Lembrar de mim</span>
-                </label>
+                <span style={styles.hintText}>Acesso com sua conta do salão.</span>
 
                 <a
                   href="#recuperar"
@@ -210,6 +195,7 @@ export default function AuthPage({
 
               <button
                 type="submit"
+                disabled={enviando}
                 className="btn-burgundy"
                 style={styles.fullBtn}
               >
@@ -231,7 +217,7 @@ export default function AuthPage({
 
           {/* ================= 2. FORMULÁRIO DE RECUPERAR SENHA ================= */}
           {aba === "recuperar" && (
-            <form onSubmit={handleEnviarLink}>
+            <form onSubmit={handleEnviarLink}>{erroAuth && <p className="agenda-error" role="alert">{erroAuth}</p>}
               <div style={styles.formHeader}>
                 <span style={styles.kicker}>RECUPERAÇÃO DE ACESSO</span>
                 <h1 style={styles.title}>Recuperar senha</h1>
@@ -257,6 +243,7 @@ export default function AuthPage({
 
               <button
                 type="submit"
+                disabled={enviando}
                 className="btn-burgundy"
                 style={{ ...styles.fullBtn, marginTop: "6px" }}
               >
@@ -326,9 +313,11 @@ export default function AuthPage({
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={45}
                     placeholder="Seu nome"
                     value={nome}
-                    onChange={(e) => setNome(e.target.value)}
+                    onChange={(e) => setNome(limparNome(e.target.value))}
                     className="auth-input"
                   />
                 </div>
@@ -337,9 +326,11 @@ export default function AuthPage({
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={45}
                     placeholder="Seu sobrenome"
                     value={sobrenome}
-                    onChange={(e) => setSobrenome(e.target.value)}
+                    onChange={(e) => setSobrenome(limparNome(e.target.value))}
                     className="auth-input"
                   />
                 </div>
@@ -350,6 +341,7 @@ export default function AuthPage({
                   <label style={styles.label}>Data de nascimento *</label>
                   <input
                     type="date"
+                    max={limiteNascimento}
                     required
                     value={nascimento}
                     onChange={(e) => setNascimento(e.target.value)}
@@ -361,18 +353,18 @@ export default function AuthPage({
                   <input
                     type="tel"
                     required
-                    placeholder="(11) 98765-4321"
+                    inputMode="numeric"
+                    maxLength={11}
+                    pattern="[0-9]{11}"
+                    placeholder="11987654321"
                     value={telefone}
-                    onChange={(e) => setTelefone(e.target.value)}
+                    onChange={(e) => setTelefone(limparTelefone(e.target.value))}
                     className="auth-input"
                   />
                 </div>
               </div>
 
-              <DependentsFields
-                dependentes={dependentesCadastro}
-                aoAlterar={setDependentesCadastro}
-              />
+<p className="agenda-status-note">Depois de entrar, cadastre seus dependentes em Perfil e dependentes. Você poderá escolhê-los no agendamento.</p>
 
               <div style={styles.fieldGroup}>
                 <label style={styles.label}>E-mail *</label>
@@ -393,7 +385,8 @@ export default function AuthPage({
                     type="password"
                     required
                     minLength={6}
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 6 caracteres, com letra e número"
+                    pattern="(?=.*[A-Za-z])(?=.*[0-9]).{6,}"
                     value={senhaCadastro}
                     onChange={(e) => setSenhaCadastro(e.target.value)}
                     className="auth-input"
@@ -436,6 +429,7 @@ export default function AuthPage({
               )}
               <button
                 type="submit"
+                disabled={enviando}
                 className="btn-burgundy"
                 style={styles.fullBtn}
               >

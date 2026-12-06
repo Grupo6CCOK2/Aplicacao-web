@@ -1,51 +1,47 @@
-# Estado do projeto
+# Estado do projeto — 05/12/2026
 
-Documentação inicial criada em 27/11/2026, com base no código atual do HexaDevs.
+A integração está usando o Java atualizado e o banco local migrado a partir do modelo `DER_v3_versao2.mwb`. Nesta etapa houve alterações autorizadas no Java original, detalhadas em [ATUALIZACAO-2026-12-05.md](ATUALIZACAO-2026-12-05.md).
 
-## Funcionalidades de front-end
+## Entregue nesta revisão
 
-| Área | Comportamento atual |
-| --- | --- |
-| Home | Apresentação, serviços destacados, equipe, mapa, formulário demonstrativo de contato e link para avaliação no Google |
-| Catálogo | Serviços compartilhados com a home e o agendamento |
-| Cadastro de serviços | Nome, descrição, preço, duração, categoria, profissional, foto e destaque na home; permite editar e pausar |
-| Agendamento | Escolha entre profissionais ativos que atendem o serviço, seleção de data e horário, revisão com confirmar/refazer e mensagem de confirmação |
-| Horários | Grade de 15 minutos; opções indisponíveis ficam ocultas; conflitos consideram profissional e duração |
-| Área do cliente | Início próprio, próximo agendamento, histórico, perfil, dependentes e fidelidade |
-| Cancelamento do cliente | Duas etapas; motivo obrigatório quando faltam duas horas ou menos |
-| Fidelidade | Conta cortes concluídos e avisa sobre brinde após dez; reservas e cancelamentos não contam |
-| Funcionário | Agenda ampliada com detalhes do atendimento e perfil |
-| Administração | Visão geral, agenda pessoal do Fred, agendamentos, clientes, funcionários, serviços, bloqueios e financeiro demonstrativo |
-| Bloqueios | Dia inteiro ou faixa de horário para todos os profissionais, com revisão das reservas afetadas |
-| Funcionários | Formulários de cadastro, edição e remoção no front-end; mudanças de senha são demonstrativas |
+- Cadastro e consulta reais de dependentes, com nascimento obrigatório nos novos cadastros.
+- Escolha do titular ou dependente no agendamento, com identificação nas confirmações e agendas.
+- Descrição e destaque persistidos por serviço; até três destaques compartilhados com a home pública.
+- Serviço pode existir somente no catálogo. Para agendar, é necessário profissional e duração definidos.
+- Front adaptado à duração TIME, aos vínculos com identificador composto e ao PATCH de status do Java atualizado.
+- Reserva criada como Pendente e confirmada explicitamente pela API; falha parcial é informada.
+- Administração permanece na aba de serviços após salvar.
 
-## Regras atuais de horários
+As funções anteriores de login, cadastro, perfil, catálogo de 12 serviços, gestão de funcionários, histórico separado e dupla confirmação de cancelamento foram mantidas. O motivo continua obrigatório no front nas duas horas finais, mas ainda não é salvo pelo back-end.
 
-- Atendimento de terça a sábado, das 9h às 20h, com intervalo das 12h às 13h.
-- Antecedência mínima de duas horas para agendar.
-- O serviço precisa caber inteiro no expediente e não atravessar o almoço.
-- Reservas conflitantes do mesmo profissional e bloqueios do salão impedem novos horários.
-- Cancelamentos liberam o horário, desde que as demais regras permitam uma nova reserva.
+## Pendências confirmadas
 
-Essas são as regras implementadas atualmente, não uma confirmação definitiva dos horários comerciais do salão.
+Bloqueios e motivos de cancelamento já têm tabelas no modelo novo; faltam operações correspondentes no Java. Dependentes ainda não têm edição/remoção. Fotos e parte da apresentação permanecem no navegador. Financeiro e gráficos são demonstrativos. Faltam autorização completa por papel/proprietário, algumas validações no servidor e proteção de concorrência das regras de agenda/destaques.
 
-## Persistência e limitações
+Os 12 serviços da tabela foram vinculados a Carlos e Juliana com durações estimadas pesquisadas, de 15 minutos a 3 horas. As 24 combinações apresentaram horários livres no teste integrado. São valores iniciais ajustáveis à rotina real do salão.
 
-- Apenas o catálogo de serviços é salvo no localStorage, neste navegador.
-- Agendamentos, bloqueios, funcionários, perfil e dependentes são mantidos em memória pelo React e reiniciam ao recarregar.
-- Não há autenticação real, envio de recuperação de senha ou envio de mensagens pelo formulário de contato.
-- Os atalhos de cliente, funcionário e administração estão expostos provisoriamente para conferir as telas.
-- O financeiro usa dados demonstrativos e não representa um fechamento real do salão.
-- A lista oficial de serviços do Fred ainda precisa ser fornecida; o catálogo inicial é demonstrativo.
+## Validação
 
-## Próximas etapas
+34 testes do front, lint e build; 100 testes Java sem falhas. Fluxos reais de dependente, reserva, cancelamento e destaques foram conferidos no navegador e no MySQL. A base anterior recebeu backup antes da migração. O registro fictício de agendamento desta rodada foi cancelado e permaneceu no histórico.
 
-1. Receber e cadastrar os serviços oficiais, preços, durações e fotos aprovadas.
-2. Planejar a API Java e os dados que cada tela precisa receber ou enviar.
-3. Implementar autenticação e permissões reais.
-4. Persistir reservas, bloqueios, clientes, dependentes, funcionários e serviços no banco.
-5. Revalidar disponibilidade e cancelamentos no servidor, incluindo concorrência entre reservas.
-6. Implementar envio real de contato e recuperação de senha.
-7. Substituir os dados financeiros demonstrativos e retirar os acessos provisórios quando a autenticação estiver pronta.
+Consulte [INTEGRACAO.md](INTEGRACAO.md) para contratos e limites. [TESTE-REAL.md](TESTE-REAL.md) documenta a rodada anterior de 02/12 e deve ser lido como registro histórico, não como descrição da versão atual.
 
-Essas etapas ainda não foram executadas. Alterações no projeto Java exigem aviso prévio ao usuário.
+## Revisão dos serviços
+
+Os destaques têm borda diferenciada e selo na administração e no catálogo. Ao selecionar um novo destaque com três vagas ocupadas, uma janela lista os atuais para escolher a substituição. A escolha só é gravada ao salvar e pode ser descartada. A vaga anterior é liberada antes de gravar o substituto na API. Esse fluxo foi validado no navegador contra o servidor e os destaques anteriores restaurados ao terminar o teste.
+
+Corrigidos o bloqueio indevido do botão Agendar para visitantes do catálogo público, a aceitação de preço zero no formulário e a duração exibida ao trocar de profissional na edição. Nenhum código Java foi alterado nesta revisão. O catálogo público oferece acesso ao login; disponibilidade e vínculos são consultados após autenticação.
+
+A borda dos destaques usa somente vinho, sem faixa azul. Os destaques aparecem primeiro no catálogo público e na administração, mantendo a ordem relativa dentro de cada grupo e dos filtros por categoria.
+
+## Auditoria completa posterior
+
+A rodada completa encontrou falhas que os testes unitários não cobriam: 91 checagens de integração, 62 aprovadas e 29 reprovadas, além de problemas visuais/de integração. Veja [VALIDACAO-COMPLETA-2026-12-05.md](VALIDACAO-COMPLETA-2026-12-05.md) para evidências, prioridades e a separação entre front, Java e banco. O sistema não pode ser considerado totalmente validado ou sem erros. Nenhum código de produção foi alterado nessa auditoria.
+
+## Confirmar e concluir atendimentos — 06/12/2026
+
+Implementadas ações nos detalhes da agenda diária do funcionário/Fred e nas listas administrativas (visão geral e Agendamentos): Pendente → Confirmar agendamento; Confirmado → Concluir atendimento. As duas ações pedem confirmação em janela e são gravadas pelo PATCH existente.
+
+A conclusão só fica disponível após o término previsto, inclusive no dia seguinte. Cancelados e concluídos não podem ser alterados novamente por essas ações. Cliques repetidos ficam bloqueados durante o envio; erros do servidor são exibidos.
+
+Validação: 36 testes do front, lint e build passaram. Na base isolada, Fred confirmou uma reserva pendente, Carlos concluiu o atendimento do dia anterior e a conta do cliente mostrou 10/10 e “Seu brinde está liberado!”. Conclusão futura permaneceu desabilitada e Voltar não alterou o status. Nenhum código Java nem agendamento do banco principal foi alterado. As limitações de autorização e regras do PATCH no Java continuam registradas na auditoria.

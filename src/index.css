@@ -104,6 +104,15 @@ body {
   transform: translateY(-2px);
 }
 
+.btn-burgundy:disabled {
+  background: var(--bg-cream-strong);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.booking-manage-dependents { display: block; margin: 0 0 22px; padding: 0; border: 0; background: none; color: var(--burgundy); font: inherit; font-size: .8rem; text-decoration: underline; cursor: pointer; text-align: left; }
+
 @media (max-width: 960px) {
   .container {
     width: 94%;
@@ -253,3 +262,9 @@ body {
 
 :root { --brand-red: #d71920; --brand-blue: #2463a6; }
 button, input, select, textarea { font-family: inherit; }
+.agenda-dialog-compact { width: min(390px, calc(100% - 32px)); }
+.agenda-dialog-compact h2 { font-size: 1.3rem; }
+.app-message { padding: 20px; margin: 20px auto; max-width: 1050px; border: 1px solid var(--border-warm); border-radius: 10px; color: var(--espresso); background: var(--bg-cream); }
+.app-message button { margin-left: 16px; padding: 8px 12px; border: 1px solid var(--border-warm); border-radius: 8px; cursor: pointer; background: white; }
+.nav-register { border: 1px solid var(--burgundy); padding: 8px 12px; border-radius: 8px; color: var(--burgundy); text-decoration: none; font-size: .85rem; font-weight: 600; }
+.nav-profile-button { background: none; border: none; color: var(--espresso); font: inherit; cursor: pointer; }

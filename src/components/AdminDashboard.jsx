@@ -1,4 +1,6 @@
+import AppointmentStatusActions from './AppointmentStatusActions';
 import { useState } from "react";
+import { useAgora } from '../hooks/useAgora';
 import "./DashboardLayout.css";
 import { filtrarAgenda, dataLocal, horarioFinal } from "../utils/agenda";
 import DailyAgenda from "./DailyAgenda";
@@ -10,6 +12,13 @@ import RemoveEmployeeDialog from "./RemoveEmployeeDialog";
 
 export default function AdminDashboard({
   usuarioLogado,
+  clientesApi = null,
+  aoDesativarCliente,
+  nomeAdministrador,
+  somenteConsulta = false,
+  integrado = false,
+  aoSalvarFuncionario,
+  aoExcluirFuncionario,
   servicos,
   aoSalvarServicos,
   funcionarios,
@@ -21,6 +30,7 @@ export default function AdminDashboard({
   aoRemoverBloqueio,
 }) {
   const [abaAtiva, setAbaAtiva] = useState("visao-geral");
+  const agora = useAgora(60000);
   const [modoFinanceiro, setModoFinanceiro] = useState(false);
   const [clienteFinanceiro, setClienteFinanceiro] = useState(null);
   const abrirFinanceiro = (nome = null) => {
@@ -48,11 +58,11 @@ export default function AdminDashboard({
 
 
   const agendaFiltrada = filtrarAgenda(
-    agendamentos.map((ag) => ({ ...ag, data: ag.data || "2026-11-11" })),
+    agendamentos,
     filtrosAplicados.data,
     filtrosAplicados.busca,
   );
-  const [selecao, setSelecao] = useState(agendamentos[1]?.id ?? null);
+  const [selecao, setSelecao] = useState(null);
   const agendamentoSelecionado = agendamentos.find((item) => item.id === selecao) || null;
   const setAgendamentoSelecionado = (item) => setSelecao(item?.id ?? null);
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
@@ -60,7 +70,7 @@ export default function AdminDashboard({
   // Lista de Clientes
   const [buscaCliente, setBuscaCliente] = useState("");
   const [filtroStatusCliente, setFiltroStatusCliente] = useState("Todos");
-  const [clientes, setClientes] = useState([
+  const [clientes, setClientes] = useState(clientesApi || [
     {
       id: 1,
       nome: "Marina Costa",
@@ -120,7 +130,7 @@ export default function AdminDashboard({
   ];
 
   // Funções auxiliares
-  const handleCancelarHorario = () => {
+  const handleCancelarHorario = async () => {
     if (
       agendamentoSelecionado &&
       ["Concluído", "Cancelado"].includes(agendamentoSelecionado.status)
@@ -139,7 +149,8 @@ export default function AdminDashboard({
           }
         : ag,
     );
-    setAgendamentos(atualizados);
+    const resultado = await setAgendamentos(atualizados);
+    if (resultado?.ok === false) return;
     setAgendamentoSelecionado({
       ...agendamentoSelecionado,
       status: "Cancelado",
@@ -148,7 +159,8 @@ export default function AdminDashboard({
     setMotivoCancelamento("");
   };
 
-  const alternarStatusCliente = (id) => {
+  const alternarStatusCliente = async (id) => {
+    if (integrado) { const cliente = clientes.find(item => item.id === id); if (cliente.status !== 'Ativo') { alert('A reativação ainda depende de suporte no back-end.'); return; } await aoDesativarCliente(id); return; }
     setClientes(
       clientes.map((c) =>
         c.id === id
@@ -274,6 +286,7 @@ export default function AdminDashboard({
             : styles.mainContent
         }
       >
+        {integrado && <p className="agenda-notice">Dados carregados do servidor. Gráficos, ocupação e financeiro são demonstrativos; bloqueios do salão ainda não estão disponíveis.</p>}
         {abaAtiva === "visao-geral" && modoFinanceiro && (
           <FinancialDashboard
             key={clienteFinanceiro || "geral"}
@@ -299,7 +312,7 @@ export default function AdminDashboard({
               </div>
 
               <div style={styles.headerRightActions}>
-                <span style={styles.dateStamp}>11 nov. 2026 • 09:00</span>
+                <span style={styles.dateStamp}>{agora.toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                 <button
                   onClick={() => abrirFinanceiro()}
                   className="btn-burgundy"
@@ -335,7 +348,7 @@ export default function AdminDashboard({
                   const resultados = filtrarAgenda(
                     agendamentos.map((ag) => ({
                       ...ag,
-                      data: ag.data || "2026-11-11",
+                      data: ag.data,
                     })),
                     filtroData,
                     filtroProfissional,
@@ -495,7 +508,7 @@ export default function AdminDashboard({
                           }}
                         >
                           <td style={styles.tdBold}>{ag.hora || ag.horario} às {horarioFinal(ag.hora || ag.horario, ag.duracao)}</td>
-                          <td style={styles.tdBold}>{ag.cliente}</td>
+                          <td style={styles.tdBold}>{ag.pessoaAtendida || ag.cliente}</td>
                           <td style={styles.td}>{ag.profissional}</td>
                           <td style={styles.td}>{ag.servico}</td>
                           <td style={styles.td}>
@@ -512,13 +525,14 @@ export default function AdminDashboard({
 
               {/* Card Lateral Cancelar Horário */}
               <div style={styles.panelCard}>
-                <h3 style={styles.panelTitle}>Cancelar horário</h3>
+                <h3 style={styles.panelTitle}>Detalhes do atendimento</h3>
                 {agendamentoSelecionado ? (
                   <div>
                     <p style={styles.cancelMeta}>
-                      <strong>{agendamentoSelecionado.cliente}</strong> •{" "}
-                      {agendamentoSelecionado.hora}
+                      <strong>{agendamentoSelecionado.pessoaAtendida || agendamentoSelecionado.cliente}</strong> •{" "}
+                        {agendamentoSelecionado.hora || agendamentoSelecionado.horario}
                     </p>
+                    <AppointmentStatusActions key={agendamentoSelecionado.id} agendamento={agendamentoSelecionado} aoAtualizar={setAgendamentos} />
                     <label style={styles.label}>Motivo do cancelamento *</label>
                     <textarea
                       rows="3"
@@ -528,7 +542,7 @@ export default function AdminDashboard({
                       style={styles.textarea}
                     />
                     <span style={styles.hintText}>
-                      Cancelamento demonstrativo, sem envio de mensagens.
+                      {integrado ? 'O cancelamento é salvo no servidor. Não há envio automático de mensagens.' : 'Cancelamento demonstrativo, sem envio de mensagens.'}
                     </span>
                     <button
                       onClick={handleCancelarHorario}
@@ -554,8 +568,8 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {abaAtiva === 'minha-agenda' && <DailyAgenda titulo="Minha agenda" profissional="Fred Santos" agendamentos={agendamentos} setAgendamentos={setAgendamentos} />}
-        {abaAtiva === 'servicos' && <ServiceManager servicos={servicos} aoSalvar={aoSalvarServicos} funcionarios={funcionarios} />}
+        {abaAtiva === 'minha-agenda' && <DailyAgenda titulo="Minha agenda" profissional={nomeAdministrador || "Fred Santos"} agendamentos={agendamentos} setAgendamentos={setAgendamentos} />}
+        {abaAtiva === 'servicos' && <ServiceManager integrado={integrado} servicos={servicos} aoSalvar={aoSalvarServicos} funcionarios={funcionarios} />}
         {abaAtiva === 'bloqueios' && <div><h1 style={styles.pageTitle}>Bloqueios do salão</h1><p style={styles.pageSubtitle}>Feche um dia inteiro ou uma faixa de horários para todos os profissionais.</p><AgendaBlockManager agenda={agendamentos} bloqueios={bloqueios} aoAplicar={aoAplicarBloqueio} aoRemover={aoRemoverBloqueio} /></div>}
         {/* ================= 2. ABA AGENDAMENTOS ================= */}
         {abaAtiva === "agendamentos" && (
@@ -613,7 +627,7 @@ export default function AdminDashboard({
                         >
                           <td style={styles.td}>{ag.data}</td>
                           <td style={styles.tdBold}>{ag.hora || ag.horario} às {horarioFinal(ag.hora || ag.horario, ag.duracao)}</td>
-                          <td style={styles.tdBold}>{ag.cliente}</td>
+                          <td style={styles.tdBold}>{ag.pessoaAtendida || ag.cliente}</td>
                           <td style={styles.td}>{ag.profissional}</td>
                           <td style={styles.td}>{ag.servico}</td>
                           <td style={styles.td}>{ag.valor}</td>
@@ -631,7 +645,7 @@ export default function AdminDashboard({
 
               <div style={styles.panelCard}>
                 <h3 style={styles.panelTitle}>Detalhes do atendimento</h3>
-                {agendamentoSelecionado && (
+                {agendamentoSelecionado ? (
                   <div
                     style={{
                       display: "flex",
@@ -641,7 +655,7 @@ export default function AdminDashboard({
                   >
                     <div>
                       <span style={styles.kpiLabel}>CLIENTE</span>
-                      <strong>{agendamentoSelecionado.cliente}</strong>
+                      <strong>{agendamentoSelecionado.pessoaAtendida || agendamentoSelecionado.cliente}</strong>
                       <p style={styles.pageSubtitle}>
                         {agendamentoSelecionado.telefone}
                       </p>
@@ -663,6 +677,7 @@ export default function AdminDashboard({
                         paddingTop: "12px",
                       }}
                     >
+                      <AppointmentStatusActions key={agendamentoSelecionado.id} agendamento={agendamentoSelecionado} aoAtualizar={setAgendamentos} />
                       <label style={styles.label}>
                         Cancelar agendamento (Motivo *)
                       </label>
@@ -688,7 +703,7 @@ export default function AdminDashboard({
                       </button>
                     </div>
                   </div>
-                )}
+                ) : <p style={styles.pageSubtitle}>Selecione um agendamento na lista para ver os detalhes.</p>}
               </div>
             </div>
           </div>
@@ -907,6 +922,7 @@ export default function AdminDashboard({
                           <div className="employee-row-actions">
                             <button
                               type="button"
+                              disabled={somenteConsulta}
                               onClick={() => {
                                 setFuncionarioEditando(f);
                                 setCadastrandoFuncionario(true);
@@ -917,6 +933,7 @@ export default function AdminDashboard({
                             </button>
                             <button
                               type="button"
+                              disabled={somenteConsulta}
                               onClick={() => setFuncionarioRemovendo(f)}
                             >
                               Remover
@@ -937,8 +954,11 @@ export default function AdminDashboard({
             key={funcionarioEditando?.id || "novo"}
             funcionarioInicial={funcionarioEditando}
             funcionarios={funcionarios}
+            servicos={servicos}
+            integrado={integrado}
             aoCancelar={() => setCadastrandoFuncionario(false)}
-            aoCadastrar={(funcionario) => {
+            aoCadastrar={async (funcionario) => {
+              if (integrado) { const resultado = await aoSalvarFuncionario(funcionario); if (!resultado.ok) return resultado; setFuncionarioEditando(null); setCadastrandoFuncionario(false); setAvisoFuncionario('Funcionário salvo no servidor.'); return { ok: true }; }
               setFuncionarios((atuais) =>
                 funcionarioEditando
                   ? atuais.map((item) =>
@@ -963,8 +983,10 @@ export default function AdminDashboard({
         {funcionarioRemovendo && (
           <RemoveEmployeeDialog
             funcionario={funcionarioRemovendo}
+            integrado={integrado}
             aoCancelar={() => setFuncionarioRemovendo(null)}
-            aoConfirmar={() => {
+            aoConfirmar={async () => {
+              if (integrado) { const resultado = await aoExcluirFuncionario(funcionarioRemovendo.id); if (resultado.ok) setFuncionarioRemovendo(null); return resultado; }
               setFuncionarios((atuais) =>
                 atuais.filter((item) => item.id !== funcionarioRemovendo.id),
               );
@@ -1049,6 +1071,7 @@ const styles = {
   },
   headerRightActions: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: "16px",
   },
@@ -1119,6 +1142,7 @@ const styles = {
     flexDirection: "column",
   },
   kpiLabel: {
+    display: "block",
     fontSize: "0.82rem",
     fontWeight: 700,
     color: "var(--espresso)",

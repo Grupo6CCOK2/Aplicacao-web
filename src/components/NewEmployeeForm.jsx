@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { nomeValido, emailValido, limparNome, limparTelefone } from "../utils/cadastro";
 import "./NewEmployeeForm.css";
 
 const especialidadesIniciais = [
@@ -22,8 +23,12 @@ export default function NewEmployeeForm({
   aoCadastrar,
   aoCancelar,
   funcionarioInicial = null,
+  integrado = false,
+  servicos = [],
 }) {
   const editando = Boolean(funcionarioInicial);
+  const [dataNascimento, setDataNascimento] = useState(funcionarioInicial?.dataNascimento || '');
+  const [enviando, setEnviando] = useState(false);
   const [campos, setCampos] = useState(() =>
     funcionarioInicial
       ? {
@@ -38,7 +43,7 @@ export default function NewEmployeeForm({
   );
   const [opcoes, setOpcoes] = useState(() => [
     ...new Set([
-      ...especialidadesIniciais,
+      ...(integrado ? servicos.map(item => item.titulo) : especialidadesIniciais),
       ...(funcionarioInicial?.especialidades || []),
     ]),
   ]);
@@ -51,7 +56,7 @@ export default function NewEmployeeForm({
   const [erro, setErro] = useState("");
 
   const alterar = (campo) => (e) => {
-    setCampos((atuais) => ({ ...atuais, [campo]: e.target.value }));
+    setCampos((atuais) => ({ ...atuais, [campo]: (campo === "nome" || campo === "sobrenome") ? limparNome(e.target.value) : campo === "telefone" ? limparTelefone(e.target.value) : e.target.value }));
     setErro("");
   };
   const alternarEspecialidade = (nome) => {
@@ -77,24 +82,27 @@ export default function NewEmployeeForm({
     setNovaEspecialidade("");
     setErro("");
   };
-  const cadastrar = (e) => {
+  const cadastrar = async (e) => {
     e.preventDefault();
-    if (!campos.nome.trim() || !campos.sobrenome.trim())
-      return setErro("Preencha o nome e o sobrenome.");
+    if (enviando) return;
+    if (integrado && (!dataNascimento || dataNascimento >= new Date().toISOString().slice(0, 10))) return setErro('Informe uma data de nascimento anterior a hoje.');
+    if (!nomeValido(campos.nome) || !nomeValido(campos.sobrenome))
+      return setErro("Nome e sobrenome precisam ter pelo menos duas letras, sem números.");
     if (
-      (!editando || campos.cpf) &&
+      !integrado && (!editando || campos.cpf) &&
       campos.cpf.replace(/\D/g, "").length !== 11
     )
       return setErro("O CPF precisa ter 11 dígitos.");
-    if (![10, 11].includes(campos.telefone.replace(/\D/g, "").length))
+    if (integrado ? campos.telefone.length !== 11 : ![10, 11].includes(campos.telefone.replace(/\D/g, "").length))
       return setErro("Informe o telefone com DDD.");
-    if ((!editando || campos.senha) && campos.senha.length < 6)
-      return setErro("A senha temporária precisa ter pelo menos 6 caracteres.");
+    if ((!editando || integrado || campos.senha) && (campos.senha.length < 6 || !/[A-Za-z]/.test(campos.senha) || !/\d/.test(campos.senha)))
+      return setErro("A senha precisa ter pelo menos 6 caracteres, incluindo letra e número.");
     if (campos.senha !== campos.confirmarSenha)
       return setErro("As senhas não coincidem.");
     if (!especialidades.length)
       return setErro("Selecione pelo menos uma especialidade.");
     const email = campos.email.trim().toLowerCase();
+    if (!emailValido(email)) return setErro("Informe um e-mail válido, como nome@exemplo.com.");
     if (
       funcionarios.some(
         (item) =>
@@ -103,7 +111,8 @@ export default function NewEmployeeForm({
       )
     )
       return setErro("Já existe um funcionário com este e-mail.");
-    aoCadastrar({
+    setEnviando(true);
+    try { const resultado = await aoCadastrar({
       ...funcionarioInicial,
       id: funcionarioInicial?.id || crypto.randomUUID(),
       nome: `${campos.nome.trim()} ${campos.sobrenome.trim()}`,
@@ -111,6 +120,7 @@ export default function NewEmployeeForm({
       telefone: campos.telefone.trim(),
       email,
       cargo,
+      ...(integrado ? { senha: campos.senha, dataNascimento } : {}),
       especialidades,
       ocupacao: funcionarioInicial?.ocupacao || 0,
       status: funcionarioInicial?.status || "Ativo",
@@ -121,6 +131,8 @@ export default function NewEmployeeForm({
         ? { redefinicaoSenhaEm: new Date().toISOString() }
         : {}),
     });
+    if (resultado?.ok === false) setErro(resultado.erro);
+    } catch { setErro('Não foi possível salvar o funcionário.'); } finally { setEnviando(false); }
   };
 
   return (
@@ -180,7 +192,7 @@ export default function NewEmployeeForm({
                     onChange={alterar("sobrenome")}
                   />
                 </div>
-                <div>
+                {!integrado && <div>
                   <label htmlFor="employee-cpf">CPF{!editando && " *"}</label>
                   <input
                     id="employee-cpf"
@@ -191,7 +203,7 @@ export default function NewEmployeeForm({
                     value={campos.cpf}
                     onChange={alterar("cpf")}
                   />
-                </div>
+                </div>}
                 <div>
                   <label htmlFor="employee-phone">Telefone / WhatsApp *</label>
                   <input
@@ -206,16 +218,18 @@ export default function NewEmployeeForm({
                   />
                 </div>
                 <div><label htmlFor="employee-role">Cargo</label><select id="employee-role" value={cargo} onChange={e => setCargo(e.target.value)}><option>Cabeleireiro</option><option>Cabeleireira</option></select></div>
+                {integrado && <div><label htmlFor="employee-birth">Data de nascimento *</label><input id="employee-birth" type="date" required value={dataNascimento} onChange={e => setDataNascimento(e.target.value)} /></div>}
               </div>
             </section>
 
             <section className="employee-form-card">
+              {integrado && <p className="employee-form-hint">Para salvar, informe uma senha com pelo menos 6 caracteres, incluindo letra e número. Ao editar, ela será a nova senha do funcionário.</p>}
               <div className="employee-form-section-heading">
                 <span>02</span>
                 <div>
                   <h2>Dados de acesso</h2>
                   <p>
-                    {editando
+                    {integrado ? 'Informe e confirme a senha que será salva para o acesso do profissional.' : editando
                       ? "Para simular a redefinição, preencha e confirme uma nova senha. Deixe em branco para editar apenas os dados."
                       : "Defina o e-mail e a senha temporária do profissional."}
                   </p>
@@ -274,9 +288,7 @@ export default function NewEmployeeForm({
                 Mostrar senhas
               </label>
               <p className="employee-form-hint">
-                Nesta demonstração, os dados são atualizados só nesta sessão. O
-                acesso e a redefinição de senha reais dependem da integração com
-                o Java.
+                {integrado ? 'Os dados de acesso são salvos no servidor após a confirmação. Não há envio automático de senha.' : 'Nesta demonstração, os dados são atualizados só nesta sessão. O acesso e a redefinição de senha reais dependem da integração com o Java.'}
               </p>
             </section>
           </div>
@@ -355,7 +367,7 @@ export default function NewEmployeeForm({
         <footer className="employee-form-actions">
           <p>
             {editando ? (
-              "As alterações serão mantidas durante esta sessão."
+              integrado ? 'As alterações serão salvas no servidor.' : 'As alterações serão mantidas durante esta sessão.'
             ) : (
               <>
                 O profissional será adicionado à equipe como{" "}
@@ -371,7 +383,7 @@ export default function NewEmployeeForm({
             >
               Cancelar
             </button>
-            <button type="submit" className="btn-burgundy">
+            <button type="submit" disabled={enviando} className="btn-burgundy">
               {editando ? "Salvar alterações →" : "Cadastrar funcionário →"}
             </button>
           </div>
