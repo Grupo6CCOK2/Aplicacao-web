@@ -16,7 +16,7 @@ As funções anteriores de login, cadastro, perfil, catálogo de 12 serviços, g
 
 ## Pendências confirmadas
 
-Bloqueios e motivos de cancelamento já têm tabelas no modelo novo; faltam operações correspondentes no Java. Dependentes ainda não têm edição/remoção. Fotos e parte da apresentação permanecem no navegador. Financeiro e gráficos são demonstrativos. Faltam autorização completa por papel/proprietário, algumas validações no servidor e proteção de concorrência das regras de agenda/destaques.
+Bloqueios e motivos de cancelamento já têm tabelas no modelo novo; faltam operações correspondentes no Java. Dependentes ainda não têm edição/remoção. Fotos e parte da apresentação permanecem no navegador. O financeiro é demonstrativo. A visão geral agora filtra mês/ano e utiliza os agendamentos do servidor para os indicadores e gráficos mensais. A ocupação é estimada pelo expediente padrão e pelas durações atuais. A agenda pessoal do Fred reúne os modos Dia e Todas as datas em uma única aba. Faltam autorização completa por papel/proprietário, algumas validações no servidor e proteção de concorrência das regras de agenda/destaques.
 
 Os 12 serviços da tabela foram vinculados a Carlos e Juliana com durações estimadas pesquisadas, de 15 minutos a 3 horas. As 24 combinações apresentaram horários livres no teste integrado. São valores iniciais ajustáveis à rotina real do salão.
 

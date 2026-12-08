@@ -4,6 +4,21 @@
 .dashboard-content {
   min-width: 0;
 }
+.admin-month-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }
+.admin-month-controls label { display: grid; gap: 5px; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+.admin-month-controls input, .admin-month-controls button, .admin-agenda-modes button { min-height: 44px; padding: 10px 14px; background: white; color: var(--espresso); border: 1px solid var(--border-warm); border-radius: 8px; font: inherit; }
+.admin-month-controls button, .admin-agenda-modes button { cursor: pointer; }
+.admin-capacity-note { font-size: .78rem; color: var(--text-muted); line-height: 1.6; margin: 0 0 22px; }
+.admin-month-chart { display: grid; grid-template-columns: repeat(12, minmax(32px, 1fr)); gap: 8px; padding: 20px 2px 4px; overflow-x: auto; }
+.admin-month-bar { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; border: 0; border-bottom: 3px solid transparent; border-radius: 5px; padding: 5px 2px 8px; background: transparent; color: var(--text-muted); font: inherit; font-size: .73rem; cursor: pointer; }
+.admin-month-bar strong { color: var(--espresso); font-size: .9rem; }
+.admin-month-bar-track { width: 100%; max-width: 34px; height: 155px; display: flex; align-items: flex-end; }
+.admin-month-bar-track > span { display: block; width: 100%; background: var(--gold); border-radius: 4px 4px 0 0; }
+.admin-month-bar[aria-pressed=true] { background: var(--bg-cream); border-bottom-color: var(--burgundy); font-weight: 700; }
+.admin-month-bar[aria-pressed=true] .admin-month-bar-track > span { background: var(--burgundy); }
+.admin-month-bar:hover { background: var(--bg-cream); }
+.admin-agenda-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.admin-agenda-modes button[aria-pressed=true] { background: var(--espresso); color: white; border-color: var(--espresso); }
 .dashboard-content > div,
 .dashboard-content form,
 .dashboard-content input,

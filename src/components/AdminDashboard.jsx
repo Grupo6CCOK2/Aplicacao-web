@@ -1,8 +1,8 @@
 import AppointmentStatusActions from './AppointmentStatusActions';
 import { useState } from "react";
-import { useAgora } from '../hooks/useAgora';
 import "./DashboardLayout.css";
-import { filtrarAgenda, formatarData, horarioFinal, statusAtivo } from "../utils/agenda";
+import { dataLocal, filtrarAgenda, formatarData, horarioFinal } from "../utils/agenda";
+import { deslocarMes, formatarHoras, formatarTaxa, mesValido, nomeDoMes, resumoMensal } from '../utils/dashboard';
 import DailyAgenda from "./DailyAgenda";
 import ServiceManager from "./ServiceManager";
 import FinancialDashboard from "./FinancialDashboard";
@@ -31,11 +31,12 @@ export default function AdminDashboard({
   aoRemoverBloqueio,
 }) {
   const [abaAtiva, setAbaAtiva] = useState("visao-geral");
+  const [modoAgendaPessoal, setModoAgendaPessoal] = useState('dia');
+  const [mesSelecionado, setMesSelecionado] = useState(() => dataLocal().slice(0, 7));
   const profissionalAdministrador = funcionarios.find(item => item.usuarioId === administradorId);
   const agendaPessoal = integrado
     ? agendamentos.filter(item => profissionalAdministrador && item.profissionalId === profissionalAdministrador.id)
     : agendamentos;
-  const agora = useAgora(60000);
   const [modoFinanceiro, setModoFinanceiro] = useState(false);
   const [clienteFinanceiro, setClienteFinanceiro] = useState(null);
   const abrirFinanceiro = (nome = null) => {
@@ -49,7 +50,8 @@ export default function AdminDashboard({
   const [funcionarioRemovendo, setFuncionarioRemovendo] = useState(null);
   const [avisoFuncionario, setAvisoFuncionario] = useState("");
 
-  // A visão geral considera todas as datas; a agenda diária tem sua própria aba.
+  const resumo = resumoMensal(agendamentos, funcionarios, mesSelecionado);
+  const periodo = nomeDoMes(mesSelecionado);
   const [filtroProfissional, setFiltroProfissional] = useState("");
 
   const [filtrosAplicados, setFiltrosAplicados] = useState({
@@ -61,7 +63,7 @@ export default function AdminDashboard({
 
 
   const agendaFiltrada = filtrarAgenda(
-    agendamentos,
+    resumo.agendamentos,
     "",
     filtrosAplicados.busca,
   );
@@ -69,6 +71,18 @@ export default function AdminDashboard({
   const agendamentoSelecionado = agendamentos.find((item) => item.id === selecao) || null;
   const setAgendamentoSelecionado = (item) => setSelecao(item?.id ?? null);
   const [motivoCancelamento, setMotivoCancelamento] = useState("");
+  const trocarMes = mes => {
+    if (!mesValido(mes)) return;
+    setMesSelecionado(mes);
+    setSelecao(null);
+    setMotivoCancelamento('');
+  };
+  const seletorMes = <div className="admin-month-controls">
+    <button type="button" aria-label="Mês anterior" disabled={mesSelecionado === '1900-01'} onClick={() => trocarMes(deslocarMes(mesSelecionado, -1))}>←</button>
+    <label>Mês e ano<input type="month" min="1900-01" max="9999-12" value={mesSelecionado} onChange={e => trocarMes(e.target.value)} /></label>
+    <button type="button" aria-label="Próximo mês" disabled={mesSelecionado === '9999-12'} onClick={() => trocarMes(deslocarMes(mesSelecionado, 1))}>→</button>
+    <button type="button" onClick={() => trocarMes(dataLocal().slice(0, 7))}>Mês atual</button>
+  </div>;
 
   // Lista de Clientes
   const [buscaCliente, setBuscaCliente] = useState("");
@@ -116,21 +130,7 @@ export default function AdminDashboard({
     },
   ]);
 
-  // Dados do Gráfico de Barras (Abr a Mar)
-  const dadosGrafico = [
-    { mes: "Abr", altura: 55 },
-    { mes: "Mai", altura: 72 },
-    { mes: "Jun", altura: 48 },
-    { mes: "Jul", altura: 82 },
-    { mes: "Ago", altura: 64 },
-    { mes: "Set", altura: 88 },
-    { mes: "Out", altura: 60 },
-    { mes: "Nov", altura: 92 },
-    { mes: "Dez", altura: 76 },
-    { mes: "Jan", altura: 85 },
-    { mes: "Fev", altura: 68 },
-    { mes: "Mar", altura: 96 },
-  ];
+  const maiorQuantidade = Math.max(1, ...resumo.porMes.map(item => item.quantidade));
 
   // Funções auxiliares
   const handleCancelarHorario = async () => {
@@ -215,8 +215,7 @@ export default function AdminDashboard({
             Visão geral
           </button>
 
-          <button aria-current={abaAtiva === 'minha-agenda' ? 'page' : undefined} onClick={() => { setAbaAtiva('minha-agenda'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda diária</button>
-          <button aria-current={abaAtiva === 'minha-agenda-geral' ? 'page' : undefined} onClick={() => { setAbaAtiva('minha-agenda-geral'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda-geral' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda geral</button>
+          <button aria-current={abaAtiva === 'minha-agenda' ? 'page' : undefined} onClick={() => { setAbaAtiva('minha-agenda'); setModoFinanceiro(false); }} style={abaAtiva === 'minha-agenda' ? styles.sidebarItemActive : styles.sidebarItem}>Minha agenda</button>
 
           <button
             onClick={() => {
@@ -229,7 +228,7 @@ export default function AdminDashboard({
                 : styles.sidebarItem
             }
           >
-            Agendamentos
+            Agenda do salão
           </button>
 
           <button
@@ -290,7 +289,7 @@ export default function AdminDashboard({
             : styles.mainContent
         }
       >
-        {integrado && <p className="agenda-notice">Dados carregados do servidor. Gráficos, ocupação e financeiro são demonstrativos; bloqueios do salão ainda não estão disponíveis.</p>}
+        {integrado && <p className="agenda-notice">Agendamentos e gráficos mensais usam dados do servidor. A ocupação é uma estimativa de capacidade; o financeiro é demonstrativo.</p>}
         {abaAtiva === "visao-geral" && modoFinanceiro && (
           <FinancialDashboard
             key={clienteFinanceiro || "geral"}
@@ -309,14 +308,13 @@ export default function AdminDashboard({
             {/* Cabeçalho */}
             <div style={styles.topHeaderRow}>
               <div>
-                <h1 style={styles.pageTitle}>Visão geral</h1>
+                <h1 style={styles.pageTitle}>Visão geral do mês</h1>
                 <p style={styles.pageSubtitle}>
-                  Acompanhe os resultados e a rotina do salão.
+                  Resultados e agendamentos de {periodo}.
                 </p>
               </div>
 
               <div style={styles.headerRightActions}>
-                <span style={styles.dateStamp}>{agora.toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                 <button
                   onClick={() => abrirFinanceiro()}
                   className="btn-burgundy"
@@ -326,15 +324,17 @@ export default function AdminDashboard({
               </div>
             </div>
 
+            {seletorMes}
+
             {/* Barra de Filtros */}
             <div style={styles.filterCard}>
               <input
                 type="text"
-                aria-label="Filtrar por profissional ou cliente"
+                aria-label="Buscar profissional ou cliente na lista do mês"
                 value={filtroProfissional}
                 onChange={(e) => setFiltroProfissional(e.target.value)}
                 style={{ ...styles.filterInput, flex: 1 }}
-                placeholder="Filtrar por profissional ou cliente..."
+                placeholder="Buscar na lista do mês por profissional ou cliente..."
               />
               <button
                 onClick={() => {
@@ -342,10 +342,7 @@ export default function AdminDashboard({
                     busca: filtroProfissional,
                   });
                   const resultados = filtrarAgenda(
-                    agendamentos.map((ag) => ({
-                      ...ag,
-                      data: ag.data,
-                    })),
+                    resumo.agendamentos,
                     "",
                     filtroProfissional,
                   );
@@ -354,12 +351,12 @@ export default function AdminDashboard({
                 }}
                 style={styles.btnDark}
               >
-                Aplicar filtros
+                Buscar na lista
               </button>
               <button
                 onClick={() => {
                   setFiltrosAplicados({ busca: "" });
-                  setAgendamentoSelecionado(agendamentos[0] || null);
+                  setAgendamentoSelecionado(null);
                   setMotivoCancelamento("");
                   setFiltroProfissional("");
                 }}
@@ -373,67 +370,58 @@ export default function AdminDashboard({
             <div className="dashboard-kpis" style={styles.kpiGrid}>
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Agendamentos</span>
-                <strong style={styles.kpiValue}>{agendaFiltrada.length}</strong>
-                <span style={styles.kpiSub}>em todas as datas da busca</span>
+                <strong style={styles.kpiValue}>{resumo.total}</strong>
+                <span style={styles.kpiSub}>em {periodo}</span>
               </div>
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Concluídos</span>
                 <strong style={styles.kpiValue}>
-                  {
-                    agendaFiltrada.filter((ag) => ag.status === "Concluído")
-                      .length
-                  }
+                  {resumo.concluidos}
                 </strong>
-                <span style={styles.kpiSub}>em todas as datas da busca</span>
+                <span style={styles.kpiSub}>em {periodo}</span>
               </div>
               <div style={styles.kpiCard}>
                 <span style={styles.kpiLabel}>Cancelados</span>
                 <strong style={styles.kpiValue}>
-                  {
-                    agendaFiltrada.filter((ag) => ag.status === "Cancelado")
-                      .length
-                  }
+                  {resumo.cancelados}
                 </strong>
-                <span style={styles.kpiSub}>em todas as datas da busca</span>
+                <span style={styles.kpiSub}>em {periodo}</span>
               </div>
               <div style={styles.kpiCard}>
-                <span style={styles.kpiLabel}>Em aberto</span>
-                <strong style={styles.kpiValue}>{agendaFiltrada.filter(statusAtivo).length}</strong>
-                <span style={styles.kpiSub}>pendentes e confirmados da busca</span>
+                <span style={styles.kpiLabel}>Taxa de ocupação</span>
+                <strong style={styles.kpiValue}>{formatarTaxa(resumo.ocupacao)}</strong>
+                <span style={styles.kpiSub}>{formatarHoras(resumo.minutosOcupados)}h reservadas de {formatarHoras(resumo.capacidadeMinutos)}h disponíveis</span>
               </div>
             </div>
+            <p className="admin-capacity-note">Ocupação estimada do mês inteiro: horas reservadas (incluindo concluídos), sem cancelamentos, divididas pela capacidade dos profissionais ativos ou com atendimentos no mês. Terça a sábado, 9h às 20h, com intervalo das 12h às 13h. As durações usam os vínculos atuais dos serviços.</p>
 
             {/* Gráficos Centrais (Barras + Ocupação por Profissional) */}
             <div className="dashboard-charts" style={styles.chartsGrid}>
               <div style={styles.panelCard}>
                 <h3 style={styles.panelTitle}>
-                  Gráfico de atendimentos por período
+                  Agendamentos por mês — {mesSelecionado.slice(0, 4)}
                 </h3>
-                <p style={styles.kpiSub}>Exemplo demonstrativo, sem relação com os totais acima.</p>
-                <div style={styles.barChartContainer}>
-                  {dadosGrafico.map((item) => (
-                    <div key={item.mes} style={styles.barColumn}>
-                      <div
-                        style={{
-                          ...styles.barFill,
-                          height: `${item.altura * 1.6}px`,
-                        }}
-                      />
-                      <span style={styles.barLabel}>{item.mes}</span>
-                    </div>
+                <p style={styles.kpiSub}>Quantidades reais do ano selecionado, incluindo cancelados. Clique em um mês para consultar.</p>
+                <div className="admin-month-chart" role="group" aria-label={`Agendamentos por mês em ${mesSelecionado.slice(0, 4)}`}>
+                  {resumo.porMes.map((item) => (
+                    <button type="button" className="admin-month-bar" key={item.periodo} aria-pressed={item.periodo === mesSelecionado} aria-label={`${nomeDoMes(item.periodo)}: ${item.quantidade} agendamentos`} onClick={() => trocarMes(item.periodo)}>
+                      <strong>{item.quantidade}</strong>
+                      <span className="admin-month-bar-track" aria-hidden="true"><span style={{ height: `${item.quantidade / maiorQuantidade * 100}%` }} /></span>
+                      <span>{item.mes}</span>
+                    </button>
                   ))}
                 </div>
               </div>
 
               <div style={styles.panelCard}>
                 <h3 style={styles.panelTitle}>Ocupação por profissional</h3>
-                <p style={styles.kpiSub}>Dados demonstrativos.</p>
+                <p style={styles.kpiSub}>Horas reservadas sobre a capacidade estimada de {periodo}.</p>
                 <div style={styles.occupationList}>
-                  {funcionarios.map((f) => (
+                  {resumo.porProfissional.map((f) => (
                     <div key={f.id} style={styles.occupationItem}>
                       <div style={styles.occupationHeader}>
                         <strong style={styles.occName}>{f.nome}</strong>
-                        <span style={styles.occPercent}>{f.ocupacao}%</span>
+                        <span style={styles.occPercent}>{formatarTaxa(f.ocupacao)}</span>
                       </div>
                       <div style={styles.progressTrack}>
                         <div
@@ -443,8 +431,10 @@ export default function AdminDashboard({
                           }}
                         />
                       </div>
+                      <p style={styles.kpiSub}>{f.agendamentos} agendamentos · {formatarHoras(f.minutosOcupados)}h de {formatarHoras(f.capacidadeMinutos)}h</p>
                     </div>
                   ))}
+                  {!resumo.porProfissional.length && <p style={styles.kpiSub}>Nenhum profissional para calcular a capacidade neste mês.</p>}
                 </div>
               </div>
             </div>
@@ -453,12 +443,12 @@ export default function AdminDashboard({
             <div className="dashboard-details" style={styles.bottomGrid}>
               <div style={styles.panelCard}>
                 <div style={styles.panelHeaderRow}>
-                  <h3 style={styles.panelTitle}>Agendamentos de todas as datas</h3>
+                  <h3 style={styles.panelTitle}>Agendamentos de {periodo}</h3>
                   <button
                     onClick={() => setAbaAtiva("agendamentos")}
                     style={styles.linkAction}
                   >
-                    Ver agenda
+                    Ver agenda do salão
                   </button>
                 </div>
 
@@ -478,7 +468,7 @@ export default function AdminDashboard({
                       {!agendaFiltrada.length && (
                         <tr>
                           <td colSpan="6" style={styles.td}>
-                            Nenhum agendamento encontrado para estes filtros.
+                            Nenhum agendamento encontrado neste mês para a busca informada.
                           </td>
                         </tr>
                       )}
@@ -568,9 +558,13 @@ export default function AdminDashboard({
           </div>
         )}
 
-        {['minha-agenda', 'minha-agenda-geral'].includes(abaAtiva) && <>
+        {abaAtiva === 'minha-agenda' && <>
+          <div className="admin-agenda-modes" role="group" aria-label="Visualização da minha agenda">
+            <button type="button" aria-pressed={modoAgendaPessoal === 'dia'} onClick={() => setModoAgendaPessoal('dia')}>Dia</button>
+            <button type="button" aria-pressed={modoAgendaPessoal === 'geral'} onClick={() => setModoAgendaPessoal('geral')}>Todas as datas</button>
+          </div>
           {integrado && !profissionalAdministrador && <p className="agenda-notice" role="status">Você ainda não está cadastrado como profissional para receber agendamentos.</p>}
-          <DailyAgenda key={abaAtiva} geral={abaAtiva === 'minha-agenda-geral'} titulo={abaAtiva === 'minha-agenda-geral' ? 'Minha agenda geral' : 'Minha agenda diária'} profissional={profissionalAdministrador?.nome || nomeAdministrador || 'Fred Santos'} agendamentos={agendaPessoal} setAgendamentos={setAgendamentos} />
+          <DailyAgenda key={modoAgendaPessoal} geral={modoAgendaPessoal === 'geral'} titulo="Minha agenda" profissional={profissionalAdministrador?.nome || nomeAdministrador || 'Fred Santos'} agendamentos={agendaPessoal} setAgendamentos={setAgendamentos} />
         </>}
         {abaAtiva === 'servicos' && <ServiceManager integrado={integrado} servicos={servicos} aoSalvar={aoSalvarServicos} funcionarios={funcionarios} />}
         {abaAtiva === 'bloqueios' && <div><h1 style={styles.pageTitle}>Bloqueios do salão</h1><p style={styles.pageSubtitle}>Feche um dia inteiro ou uma faixa de horários para todos os profissionais.</p><AgendaBlockManager agenda={agendamentos} bloqueios={bloqueios} aoAplicar={aoAplicarBloqueio} aoRemover={aoRemoverBloqueio} /></div>}
@@ -579,12 +573,14 @@ export default function AdminDashboard({
           <div>
             <div style={styles.topHeaderRow}>
               <div>
-                <h1 style={styles.pageTitle}>Todos os Agendamentos</h1>
+                <h1 style={styles.pageTitle}>Agenda do salão</h1>
                 <p style={styles.pageSubtitle}>
-                  Gerencie a agenda completa de todos os profissionais do salão.
+                  Todos os profissionais · {periodo}.
                 </p>
               </div>
             </div>
+
+            {seletorMes}
 
             <div
               className="dashboard-details"
@@ -605,7 +601,8 @@ export default function AdminDashboard({
                       </tr>
                     </thead>
                     <tbody>
-                      {agendamentos.map((ag) => (
+                      {!resumo.agendamentos.length && <tr><td colSpan="7" style={styles.td}>Nenhum agendamento neste mês.</td></tr>}
+                      {resumo.agendamentos.map((ag) => (
                         <tr
                           key={ag.id}
                           tabIndex={0}
