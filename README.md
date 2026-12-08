@@ -39,15 +39,17 @@ Descrição e destaque dos serviços são salvos no servidor. Fotos, categorias 
 
 A área do funcionário possui Agenda diária, com seleção de data, e Agenda geral, com todos os atendimentos do profissional em ordem cronológica. Ambas permitem consultar detalhes e realizar as ações de status disponíveis.
 
-Na administração, Minha agenda diária e Minha agenda geral mostram somente os atendimentos do profissional vinculado à conta do administrador, filtrados pelo ID. A aba Agendamentos continua reunindo o salão inteiro. Sem cadastro de profissional vinculado, as agendas pessoais ficam vazias e informam a situação.
+Na administração, Minha agenda reúne os modos Dia e Todas as datas, mostrando somente os atendimentos do profissional vinculado à conta do administrador, filtrados pelo ID. Agenda do salão reúne todos os profissionais no mês escolhido. Sem cadastro de profissional vinculado, a agenda pessoal fica vazia e informa a situação.
 
 Os dados iniciais incluem Fred como profissional vinculado à própria conta administrativa e aos 12 serviços oficiais. O tipo de conta permanece administrador. A gestão da equipe identifica essa conta como administrativa e não oferece os botões comuns de edição/remoção nela.
 
-A Visão geral administrativa reúne os agendamentos de todas as datas, com busca por cliente ou profissional. Os cards mostram total, concluídos, cancelados e registros em aberto; a consulta diária continua na agenda. Os gráficos demonstrativos são identificados nos próprios painéis.
+A Visão geral do mês permite escolher mês e ano, mostra totais de agendamentos, concluídos, cancelados e taxa de ocupação estimada. A tabela e a Agenda do salão acompanham o mês selecionado; a busca por cliente/profissional atua apenas na lista. O gráfico mostra quantidades reais dos doze meses do ano escolhido, com números e seleção por clique.
+
+A ocupação divide minutos reservados (pendentes, confirmados e concluídos, sem cancelados) pela capacidade do mês: terça a sábado, 9h–20h, com almoço de 12h–13h. Considera profissionais ativos e inativos com atendimentos válidos no mês. Conflitos do mesmo profissional não duplicam minutos. É uma estimativa baseada nas durações atuais e no expediente padrão, sem reconstruir jornadas históricas ou feriados.
 
 - [Integração, endpoints e limites do Java atual](docs/INTEGRACAO.md)
 - [Organização do React](docs/ARQUITETURA.md)
 - [Estado do projeto](docs/ESTADO-DO-PROJETO.md)
 - [Orientações para assistentes](AGENTS.md)
 
-Os clientes de demonstração e os agendamentos para a apresentação estão nos INSERTs de `script_DER_V3.sql`, no repositório Banco-de-dados. Execute o script em um banco novo e use a mesma versão atualizada do Java. Financeiro e gráficos continuam demonstrativos.
+Os clientes de demonstração e os agendamentos para a apresentação estão nos INSERTs de `script_DER_V3.sql`, no repositório Banco-de-dados. Execute o script em um banco novo e use a mesma versão atualizada do Java. O painel financeiro continua demonstrativo; os gráficos mensais da visão geral utilizam os agendamentos carregados do servidor.
